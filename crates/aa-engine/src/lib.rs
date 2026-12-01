@@ -353,8 +353,11 @@ pub fn analyze_session_with_format_headers(
     sink: &mut dyn ProgressSink,
 ) -> Result<Session, EngineError> {
     let (mut built, name, kind) = build(registry, input, options, retain_format_headers, sink)?;
-    let format_headers = std::mem::take(&mut built.format_headers);
+    let mut format_headers = std::mem::take(&mut built.format_headers);
     let (report, reader) = run_keeping(registry, built, name, kind, options, sink);
+    format_headers.retain(|path, _| {
+        report.artifacts.binary_search_by(|artifact| artifact.path.cmp(path)).is_ok_and(|index| unknown_binary(&report.artifacts[index]))
+    });
     Ok(Session { report, reader, format_headers })
 }
 
@@ -478,7 +481,7 @@ fn run_keeping(
     }
 
     for artifact in &tree.artifacts {
-        if artifact.kind.is_none() && artifact.mime() == scan::UNKNOWN_MIME {
+        if unknown_binary(artifact) {
             let mut finding =
                 aa_core::Finding::new(Section::Structure, "format", UNRECOGNIZED_FORMAT_RULE, Confidence::Derived, Severity::Info)
                     .evidence(Evidence::whole(artifact, artifact.mime()));
@@ -571,6 +574,10 @@ fn run_keeping(
         rules,
     };
     (report, reader)
+}
+
+fn unknown_binary(artifact: &aa_core::Artifact) -> bool {
+    artifact.kind.is_none() && artifact.mime() == scan::UNKNOWN_MIME
 }
 
 /// Runs one analyzer call, turning a panic into a limitation instead of a crash.

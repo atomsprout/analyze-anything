@@ -39,6 +39,7 @@ pub enum Status {
     RateLimited,
     InvalidResponse,
     TimeLimit,
+    AnalysisCancelled,
 }
 
 #[derive(Debug, Serialize)]
@@ -76,13 +77,18 @@ impl Transport for Net {
 /// Derive lookup terms only from findings, even for callers outside the CLI.
 pub fn discover(report: &Report, settings: Option<&Settings>, transport: &dyn Transport) -> Research {
     let extensions: BTreeSet<_> = report.findings.iter().filter_map(aa_formats::research_extension).collect();
-    let backend = search_api(settings);
+    let backend = if report.limitations.iter().any(|limitation| limitation.code == "cancelled") {
+        Err(Status::AnalysisCancelled)
+    } else {
+        search_api(settings)
+    };
     let started = Instant::now();
+    let mut unavailable = None;
     let searches = extensions
         .iter()
         .take(MAX_EXTENSIONS)
         .map(|&extension| {
-            let (status, candidates) = match backend {
+            let (status, candidates) = match unavailable.map_or(backend, Err) {
                 Err(status) => (status, Vec::new()),
                 Ok((api, timeout)) => {
                     let time_left = TOTAL_TIMEOUT.saturating_sub(started.elapsed());
@@ -97,6 +103,9 @@ pub fn discover(report: &Report, settings: Option<&Settings>, transport: &dyn Tr
                     }
                 }
             };
+            if matches!(status, Status::RateLimited | Status::SearchUnavailable) {
+                unavailable = Some(status);
+            }
             Search { extension: extension.to_owned(), status, candidates }
         })
         .collect();
@@ -168,12 +177,30 @@ fn parse_response(extension: &str, code: u16, body: &str) -> (Status, Vec<Profil
     }
 
     let mut text = String::new();
-    let mut successful_search = false;
+    let mut returned = BTreeSet::new();
+    let mut search_error = None;
     let mut sources = BTreeMap::new();
     for block in blocks {
         match block.get("type").and_then(Value::as_str) {
             Some("web_search_tool_result") => {
-                successful_search |= block.get("content").and_then(Value::as_array).is_some_and(|results| !results.is_empty());
+                // A server-side search can follow an explanatory preamble. Read only the final answer.
+                text.clear();
+                sources.clear();
+                if let Some(content) = block.get("content") {
+                    if let Some(results) = content.as_array() {
+                        returned.extend(results.iter().filter_map(|result| {
+                            (result.get("type").and_then(Value::as_str) == Some("web_search_result"))
+                                .then(|| result.get("url").and_then(Value::as_str))
+                                .flatten()
+                        }));
+                    } else {
+                        search_error = Some(match content.get("error_code").and_then(Value::as_str) {
+                            Some("too_many_requests") => Status::RateLimited,
+                            Some("unavailable") => Status::SearchUnavailable,
+                            _ => Status::RequestFailed,
+                        });
+                    }
+                }
             }
             Some("text") => {
                 text.push_str(block.get("text").and_then(Value::as_str).unwrap_or_default());
@@ -189,17 +216,19 @@ fn parse_response(extension: &str, code: u16, body: &str) -> (Status, Vec<Profil
             _ => {}
         }
     }
-    if !successful_search {
-        return (Status::NoSearchResults, Vec::new());
+    if returned.is_empty() {
+        return (search_error.unwrap_or(Status::NoSearchResults), Vec::new());
     }
-    let text = text.trim();
-    let text = text.strip_prefix("```json").and_then(|text| text.strip_suffix("```")).unwrap_or(text);
+    let Some(text) = text.find('[').zip(text.rfind(']')).and_then(|(start, end)| text.get(start..=end)) else { return invalid() };
     // Decode proposals one at a time, so an unsupported field in one doesn't discard its peers.
     let Ok(proposals) = serde_json::from_str::<Vec<Value>>(text) else { return invalid() };
     let mut candidates = Vec::<Profile>::new();
     for proposal in proposals.into_iter().take(MAX_CANDIDATES) {
         let Ok(proposal) = serde_json::from_value::<Proposal>(proposal) else { continue };
         let Some(&title) = sources.get(proposal.source_url.as_str()) else { continue };
+        if !returned.contains(proposal.source_url.as_str()) {
+            continue;
+        }
         let profile = Profile {
             extension: extension.to_owned(),
             source: Source { title: title.to_owned(), url: proposal.source_url },

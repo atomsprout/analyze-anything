@@ -57,7 +57,7 @@ cargo build --release
 target/release/analyze-anything <file or folder>
 ```
 
-The signed macOS/Homebrew distribution is 0.1.1 for Apple silicon Macs. [Release 0.2.6](https://github.com/atomsprout/analyze-anything/releases/tag/v0.2.6) provides unsigned CLI archives for Windows x64, Linux x64/ARM64 and Apple silicon macOS, plus Windows x64 desktop portable ZIP and offline NSIS installer. Download the archive for your platform, check its SHA-256 sidecar and extract it; run the CLI executable inside. The Windows CLI is statically linked to the C runtime and needs no separate Visual C++ runtime installation. Hosted Windows and Ubuntu 24.04 x64 desktop checks passed; the offline Windows 10 installation check used an earlier desktop candidate. See [platform qualification](docs/LIMITATIONS.md#published-format-breadth-releases) for exact package and runtime boundaries.
+The [latest release](https://github.com/atomsprout/analyze-anything/releases/latest) lists the available CLI and desktop packages. Use the Homebrew tap or signed downloads for Apple silicon Macs. Windows x64 has a statically linked CLI, a portable desktop ZIP and an offline NSIS installer. Linux has x64 and ARM64 CLI archives. See [platform qualification](docs/LIMITATIONS.md#published-format-breadth-releases) for the scope of prior installer and runtime checks.
 
 ## Use
 
@@ -170,9 +170,18 @@ analyze-anything App.ipa --ai       # analyze, then write ai.md next to the repo
 
 You choose who does it: a model service you have an API key for (Claude, or anything that speaks OpenAI's protocol), Claude Code, Codex, or a model that Ollama runs on your own machine. A program of your own works too. The model sees the report, never the analyzed files, and looks things up in it through read-only tools. Every statement it makes must cite findings of the report; those that do not are dropped. See [docs/AI.md](docs/AI.md).
 
+## Optional unknown-format discovery
+
+```sh
+analyze-anything ai api --provider anthropic --api-key-stdin
+analyze-anything sample.mo --discover-format
+```
+
+The CLI writes the offline report, then sends only eligible filename extensions for a web search. It checks cited format candidates against the captured file headers locally. Candidate matches include byte offsets and decoded values in `format-check.json`. Saved profiles can be replayed offline. [Format discovery and replay](docs/USAGE.md#unknown-format-discovery)
+
 ## Status and roadmap
 
-The current published release is [0.2.6](https://github.com/atomsprout/analyze-anything/releases/tag/v0.2.6). GitHub packages cover the CLI on four targets and the Windows desktop; these packages are unsigned. The signed macOS/Homebrew distribution remains 0.1.1. The four breadth releases passed their source, native and packaged checks; [the qualification record](docs/spikes/delivery-qualification.md#format-breadth-releases) identifies their frozen sources and delivery boundaries. Broader platform and format qualification remains open.
+The [latest release](https://github.com/atomsprout/analyze-anything/releases/latest) lists its platforms and assets. The four breadth releases passed their source, native and packaged checks. The [qualification record](docs/spikes/delivery-qualification.md#format-breadth-releases) identifies their frozen sources and delivery boundaries.
 
 The completed 0.2.3–0.2.6 releases grew the catalogue from 30 to 33, 36 and 40 families: 35 primary plus five compression families, with 11 declaration families tracked separately. Aliases and compressed combinations add no entries. The next work deepens these readers:
 

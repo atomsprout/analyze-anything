@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "aa-android"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "aa-core",
  "base64 0.22.1",
@@ -23,7 +23,7 @@ dependencies = [
 
 [[package]]
 name = "aa-app"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "aa-core",
  "aa-engine",
@@ -40,7 +40,7 @@ dependencies = [
 
 [[package]]
 name = "aa-apple"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "aa-core",
  "bzip2",
@@ -63,7 +63,7 @@ dependencies = [
 
 [[package]]
 name = "aa-binary"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "aa-core",
  "goblin",
@@ -73,7 +73,7 @@ dependencies = [
 
 [[package]]
 name = "aa-cli"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "aa-app",
  "aa-content",
@@ -81,19 +81,23 @@ dependencies = [
  "aa-deep",
  "aa-engine",
  "aa-export",
+ "aa-formats",
  "aa-interpret",
  "aa-query",
  "aa-report",
  "aa-worker",
  "clap",
  "ctrlc",
+ "hex",
+ "serde",
  "serde_json",
  "tempfile",
+ "zip",
 ]
 
 [[package]]
 name = "aa-content"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "aa-core",
  "boreal",
@@ -105,7 +109,7 @@ dependencies = [
 
 [[package]]
 name = "aa-core"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "hex",
  "regex",
@@ -116,7 +120,7 @@ dependencies = [
 
 [[package]]
 name = "aa-correlate"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "aa-core",
  "serde_json",
@@ -124,7 +128,7 @@ dependencies = [
 
 [[package]]
 name = "aa-deep"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "aa-core",
  "serde",
@@ -135,7 +139,7 @@ dependencies = [
 
 [[package]]
 name = "aa-desktop"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "aa-app",
  "aa-core",
@@ -153,7 +157,7 @@ dependencies = [
 
 [[package]]
 name = "aa-engine"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "aa-android",
  "aa-apple",
@@ -183,7 +187,7 @@ dependencies = [
 
 [[package]]
 name = "aa-export"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "aa-core",
  "hex",
@@ -195,10 +199,21 @@ dependencies = [
 ]
 
 [[package]]
-name = "aa-interpret"
-version = "0.2.6"
+name = "aa-formats"
+version = "0.2.7"
 dependencies = [
  "aa-core",
+ "hex",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "aa-interpret"
+version = "0.2.7"
+dependencies = [
+ "aa-core",
+ "aa-formats",
  "aa-query",
  "serde",
  "serde_json",
@@ -209,7 +224,7 @@ dependencies = [
 
 [[package]]
 name = "aa-linux"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "aa-core",
  "flate2",
@@ -226,7 +241,7 @@ dependencies = [
 
 [[package]]
 name = "aa-packages"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "aa-core",
  "flate2",
@@ -238,7 +253,7 @@ dependencies = [
 
 [[package]]
 name = "aa-query"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "aa-core",
  "aa-engine",
@@ -248,7 +263,7 @@ dependencies = [
 
 [[package]]
 name = "aa-report"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "aa-core",
  "aa-engine",
@@ -263,7 +278,7 @@ dependencies = [
 
 [[package]]
 name = "aa-unpack"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "aa-core",
  "bzip2",
@@ -280,7 +295,7 @@ dependencies = [
 
 [[package]]
 name = "aa-windows"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "aa-core",
  "aa-unpack",
@@ -312,7 +327,7 @@ dependencies = [
 
 [[package]]
 name = "aa-worker"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "aa-core",
  "aa-engine",

@@ -126,6 +126,35 @@ Analyzing a kept report again retains its validated mappings. See
 
 `--ai` also has the AI you set up explain the report; see [AI.md](AI.md). It is off by default.
 
+## Unknown-format discovery
+
+```sh
+analyze-anything ai api --provider anthropic --api-key-stdin
+analyze-anything catalog.mo --discover-format -o explored
+analyze-anything other-catalog.mo --format-profile explored/format-profiles.json --no-ai -o replayed
+```
+
+When explicitly enabled in the CLI, this searches for public specifications of nonempty binary
+files with no built-in identification. The API request contains only the normalized filename
+extension from a finding in the finished report. An extension can reveal a proprietary format
+name. Filenames, paths, file contents and digests stay local. Anthropic API web search must
+be enabled for the account. The search is independent of `--ai` and the AI automatic setting.
+`--no-ai` can be used with replay and conflicts with live discovery.
+
+- `format-research.json` records search status, candidate profiles and cited source URLs.
+- `format-check.json` records the results of local byte checks. A candidate match is heuristic.
+  The measured values, locations and artifact digest let you inspect exactly what matched.
+  Unmatched, incomplete and ambiguous cases have their own status.
+- `format-profiles.json` saves profiles that matched an artifact without ambiguity. Replay
+  uses these rules on eligible headers, including files with no usable extension. The
+  `--format-profile` option is also available in builds with no AI feature (omit `--no-ai`
+  on those builds).
+
+The normal report and its exit status retain the offline result. The search considers up to
+eight distinct extensions, with up to two searches per extension and 45 seconds overall. The
+local checker works on up to 256 captured 8 KiB headers, including unpacked entries. See
+[limits and verification](LIMITATIONS.md#unknown-format-discovery).
+
 ## Other commands
 
 ```

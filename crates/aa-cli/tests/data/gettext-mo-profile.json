@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "profiles": [
+    {
+      "extension": "mo",
+      "source": {
+        "url": "https://www.gnu.org/software/gettext/manual/html_node/MO-Files.html",
+        "title": "GNU gettext manual: The Format of GNU MO Files"
+      },
+      "recipe": {
+        "format": "GNU gettext MO (little endian, revision 0)",
+        "signature": { "offset": 0, "hex": "de120495" },
+        "fields": [
+          { "name": "revision", "offset": 4, "encoding": "u32_le", "constraint": { "type": "one_of", "values": [0] } },
+          { "name": "message_count", "offset": 8, "encoding": "u32_le", "constraint": { "type": "any" } },
+          { "name": "original_table_offset", "offset": 12, "encoding": "u32_le", "constraint": { "type": "file_size", "min": 28 } },
+          { "name": "translation_table_offset", "offset": 16, "encoding": "u32_le", "constraint": { "type": "file_size", "min": 28 } }
+        ]
+      }
+    }
+  ]
+}

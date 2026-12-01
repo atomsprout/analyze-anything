@@ -544,3 +544,77 @@ fn the_provider_names_read_as_written() {
     assert_eq!(Provider::Anthropic.id(), "anthropic");
     assert_eq!(settings("[ai]\nengine = \"api\"\nprovider = \"openai\"\nmodel = \"m\"\napi_key = \"k\"\n").engine(), Engine::Api);
 }
+
+fn unknown_format(extension: &str) -> Finding {
+    let mut finding = Finding::new(Section::Structure, "format", aa_core::UNRECOGNIZED_FORMAT_RULE, Confidence::Derived, Severity::Info);
+    finding.evidence.push(Evidence {
+        artifact: "private/artifact-with-sensitive-name.mo".into(),
+        sha256: Some("private-sha256".into()),
+        location: Location::Field(aa_core::FILE_EXTENSION_FIELD.into()),
+        value: json!(extension),
+    });
+    finding.seal()
+}
+
+fn mo_research_reply(source_url: &str, result_url: &str) -> Value {
+    let candidate = json!([{
+        "source_url": source_url,
+        "recipe": {
+            "format": "GNU MO",
+            "signature": {"offset": 0, "hex": "de120495"},
+            "fields": [{"name": "revision", "offset": 4, "encoding": "u32_le", "constraint": {"type": "one_of", "values": [0]}}]
+        }
+    }]);
+    json!({
+        "stop_reason": "end_turn",
+        "content": [
+            {"type": "text", "text": "I will look up the format."},
+            {"type": "web_search_tool_result", "content": [{"type": "web_search_result", "url": result_url}]},
+            {"type": "text", "text": candidate.to_string(), "citations": [
+                {"type": "web_search_result_location", "url": source_url, "title": "GNU gettext format"}
+            ]}
+        ]
+    })
+}
+
+#[test]
+fn format_research_sends_only_a_deduplicated_extension_and_requires_a_real_search_citation() {
+    use aa_interpret::research::{Status, discover};
+    let mut report = report();
+    report.findings.extend(["mo", "mo", "bad_ext", "1234"].into_iter().map(unknown_format));
+    let settings = settings("[ai]\nprovider = \"anthropic\"\nmodel = \"test-model\"\napi_key = \"test-key\"\n");
+    let url = "https://www.gnu.org/software/gettext/manual/html_node/MO-Files.html";
+    let good = Canned::new(vec![(200, mo_research_reply(url, url))]);
+    let result = discover(&report, Some(&settings), &good);
+    assert_eq!(result.searches.len(), 1);
+    assert_eq!(result.searches[0].status, Status::Candidates);
+    assert_eq!(result.searches[0].candidates[0].source.url, url);
+    let asked = good.asked.borrow();
+    assert_eq!(asked.len(), 1);
+    assert_eq!(asked[0].url, "https://api.anthropic.com/v1/messages");
+    assert!(!asked[0].body.contains("private"));
+    assert!(!asked[0].body.contains("Example.ipa"));
+    assert!(!asked[0].body.contains("test-key"));
+    assert_eq!(good.body(0)["tools"][0]["max_uses"], 2);
+    let user = good.body(0)["messages"][0]["content"].as_str().expect("user message").to_owned();
+    assert_eq!(serde_json::from_str::<Value>(&user).expect("lookup term"), json!({"filename_extension":"mo"}));
+
+    let fabricated = Canned::new(vec![(200, mo_research_reply(url, "https://example.com/different-source"))]);
+    assert_eq!(discover(&report, Some(&settings), &fabricated).searches[0].status, Status::NoCandidates);
+}
+
+#[test]
+fn format_research_stops_on_rate_limits_and_respects_cancellation() {
+    use aa_interpret::research::{Status, discover};
+    let settings = settings("[ai]\nprovider = \"anthropic\"\napi_key = \"test-key\"\n");
+    let mut report = report();
+    report.findings.extend(["mo", "fpx", "ots"].into_iter().map(unknown_format));
+    let transport = Canned::new(vec![(429, json!({}))]);
+    let result = discover(&report, Some(&settings), &transport);
+    assert_eq!(transport.asked.borrow().len(), 1);
+    assert_eq!(result.searches.len(), 3);
+    assert!(result.searches.iter().all(|entry| entry.status == Status::RateLimited));
+    report.limitations.push(aa_core::Limitation::new("cancelled", None, None));
+    let no_request = Canned::new(Vec::new());
+    assert!(discover(&report, Some(&settings), &no_request).searches.iter().all(|entry| entry.status == Status::AnalysisCancelled));
+}

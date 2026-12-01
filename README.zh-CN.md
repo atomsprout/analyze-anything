@@ -59,7 +59,7 @@ cargo build --release
 target/release/analyze-anything <文件或文件夹>
 ```
 
-签名的 macOS/Homebrew 发行版仍是面向 Apple 芯片 Mac 的 0.1.1。[0.2.6 版本](https://github.com/atomsprout/analyze-anything/releases/tag/v0.2.6)提供 Windows x64、Linux x64/ARM64 和 Apple 芯片 macOS 的未签名 CLI 归档，以及 Windows x64 桌面便携 ZIP 和离线 NSIS 安装包。下载对应平台的归档，核对随附的 SHA-256 后解压，运行其中的 CLI。Windows CLI 静态链接 C 运行库，无需另装 Visual C++ 运行库。托管环境的 Windows 和 Ubuntu 24.04 x64 桌面检查已通过；Windows 10 离线安装检查使用的是较早的桌面候选包。具体安装包和运行环境范围见[平台验收记录](docs/LIMITATIONS.md#published-format-breadth-releases)。
+[最新发行版](https://github.com/atomsprout/analyze-anything/releases/latest)列出了可用的 CLI 和桌面安装包。Apple 芯片 Mac 可通过 Homebrew 或签名下载安装。Windows x64 提供静态链接的 CLI、桌面便携 ZIP 和离线 NSIS 安装包。Linux 提供 x64 和 ARM64 CLI 归档。先前的安装包与运行环境检查范围见[平台验收记录](docs/LIMITATIONS.md#published-format-breadth-releases)。
 
 ## 使用
 
@@ -171,9 +171,18 @@ analyze-anything App.ipa --ai       # 分析，然后在报告旁边写出 ai.md
 
 由谁来做由你选：你有 API key 的模型服务（Claude，或任何使用 OpenAI 协议的服务）、Claude Code、Codex，或者 Ollama 在你本机运行的模型。也可以是你自己的程序。模型看到的是报告，不是被分析的文件；它通过只读工具在报告里查东西。它说的每句话都必须引用报告里的结论，引用不成立的整句丢掉。见 [docs/AI.md](docs/AI.md)（英文）。
 
+## 可选的未知格式探索
+
+```sh
+analyze-anything ai api --provider anthropic --api-key-stdin
+analyze-anything sample.mo --discover-format
+```
+
+命令行先写出离线报告，再只发送符合条件的文件扩展名进行网页搜索。带来源的候选格式会与本地保存的文件头做比对。`format-check.json` 记录候选匹配、字节偏移和读出的值。保存后的格式规则可以离线复用。[格式探索与离线复用](docs/USAGE.md#unknown-format-discovery)
+
 ## 现状与规划
 
-当前已发布版本是 [0.2.6](https://github.com/atomsprout/analyze-anything/releases/tag/v0.2.6)。GitHub 安装包覆盖四个目标的 CLI 和 Windows 桌面版，这些安装包未签名。签名的 macOS/Homebrew 发行版仍为 0.1.1。四次格式扩展已通过各自的源码、原生工具及发布包检查；[验收记录](docs/spikes/delivery-qualification.md#format-breadth-releases)列明固定源码与交付边界。更广的平台和格式验收仍在推进。
+[最新发行版](https://github.com/atomsprout/analyze-anything/releases/latest)列出了支持平台和下载文件。四次格式扩展已通过各自的源码、原生工具及发布包检查。[验收记录](docs/spikes/delivery-qualification.md#format-breadth-releases)列明固定源码与交付边界。
 
 已完成的 0.2.3 至 0.2.6 正式发布将目录从 30 类依次扩展到 33、36 和 40 类：35 类主要格式加 5 种压缩格式，另列 11 类声明格式。别名与压缩组合不重复计数。下一步深入已有读取能力：
 

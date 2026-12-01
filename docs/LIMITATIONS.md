@@ -12,6 +12,21 @@ This lists what the tool itself cannot do or has not been verified to do. Specif
 - The AI interpretation checks only that the findings each statement cites exist in the report. It does not check that the model understood them, or that it drew no conclusion of its own from several of them. Each of its engines has produced a full answer for real at least once; [AI.md](AI.md) says exactly what was tried and with which model.
 - It gives no "safe / unsafe" verdict and no single score; it only lists findings and their severity.
 
+## Unknown-format discovery
+
+- Online lookup is a CLI option for Anthropic API accounts with web search enabled.
+  The only input-derived query value is an ASCII alphanumeric filename extension up to
+  16 characters. The offline base report also records unknown binaries with no usable suffix.
+- Local profiles inspect fixed-position signatures and integer fields in the first 8 KiB.
+  Matching checks increase confidence in a candidate header. The rest of the file, complete
+  format semantics and any omitted variants remain outside that check.
+- The pinned Django 5.2.1 English (United Kingdom) GNU MO catalog exercised the offline
+  profile, including as a ZIP member. macOS `file` and GNU `msgunfmt` agreed on the little-endian
+  revision-zero catalog and its 223 messages. Deliberately changed and truncated copies
+  exercised signature rejection, structural rejection and incomplete-header reporting.
+- The Anthropic request and citation path is tested with a stand-in service. A successful
+  search using a live Anthropic API account has not been verified for this feature.
+
 ## Published format breadth releases
 
 The current unsigned download release is [v0.2.6](https://github.com/atomsprout/analyze-anything/releases/tag/v0.2.6).

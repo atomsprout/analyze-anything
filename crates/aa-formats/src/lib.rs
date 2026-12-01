@@ -1,12 +1,11 @@
 //! Bounded, offline checks for declarative descriptions of otherwise unknown file headers.
 
-use aa_core::{Artifact, Evidence, FILE_EXTENSION_FIELD, Location, UNRECOGNIZED_FORMAT_RULE};
+use aa_core::{Artifact, Evidence, FILE_EXTENSION_FIELD, FORMAT_HEADER_BYTES, Location, UNRECOGNIZED_FORMAT_RULE};
 use serde::{Deserialize, Serialize};
 
 pub const SCHEMA_VERSION: u32 = 1;
 pub const MAX_PROFILES: usize = 24;
 pub const MAX_PROFILE_BYTES: usize = 512 * 1024;
-const MAX_HEADER: usize = 8192;
 const MAX_FIELDS: usize = 12;
 
 /// The only part of a finding that may be sent for format research. Filenames, paths and bytes
@@ -187,7 +186,7 @@ fn label(value: &str, max: usize) -> bool {
 }
 
 fn end(offset: usize, length: usize) -> Option<usize> {
-    offset.checked_add(length).filter(|end| *end <= MAX_HEADER)
+    offset.checked_add(length).filter(|end| *end <= FORMAT_HEADER_BYTES)
 }
 
 fn read(header: &[u8], offset: usize, length: usize) -> Option<&[u8]> {

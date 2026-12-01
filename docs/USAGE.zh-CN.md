@@ -104,6 +104,28 @@ analyze-anything ./bundle.zip -o out --windows-source-root bundle.zip/pkg/driver
 
 `--ai`：分析完后让你设置好的 AI 解读报告，见 [AI.md](AI.md)（英文）。默认不启用。
 
+## 未知格式探索
+
+```sh
+analyze-anything ai api --provider anthropic --api-key-stdin
+analyze-anything catalog.mo --discover-format -o explored
+analyze-anything other-catalog.mo --format-profile explored/format-profiles.json --no-ai -o replayed
+```
+
+命令行通过 `--discover-format` 主动开启此功能，搜索未被内置识别器认出的非空二进制文件的公开规范。
+API 请求只发送已完成报告中的规范化扩展名。扩展名可能透露私有格式名称，文件名、路径、内容和摘要都留在本机。
+Anthropic API 账户需要启用网页搜索。此功能独立于 `--ai` 和自动解读设置。`--no-ai` 可以用于离线复用，
+与在线搜索互斥。
+
+- `format-research.json` 记录搜索状态、候选规则和引用的来源网址。
+- `format-check.json` 记录本地字节检查。候选匹配属于启发式结果，具体值、位置和文件摘要可供复核。
+  未匹配、文件头不完整和多个候选同时匹配都有独立状态。
+- `format-profiles.json` 保存无歧义地匹配过文件的规则。离线复用也可以检查没有可用扩展名的文件。
+  无 AI 构建同样支持 `--format-profile`，用时省略 `--no-ai`。
+
+基础报告及其退出状态来自离线分析。每次最多处理 8 种扩展名，每种最多搜索两次，总时限 45 秒。
+本地最多保存 256 份 8 KiB 的文件头，包括解包出来的文件。见[局限与验证](LIMITATIONS.md#unknown-format-discovery)（英文）。
+
 ## 其他命令
 
 ```

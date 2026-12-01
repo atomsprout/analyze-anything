@@ -27,6 +27,7 @@ A static analyzer for software artifacts, in Rust. It reads a file or folder and
 | `crates/aa-correlate` | Findings that need several files: the overview, structure, cross-references |
 | `crates/aa-report` | HTML, PDF, Markdown and plain text, and the words of both languages |
 | `crates/aa-export` | SARIF, CycloneDX, the manifest, the comparison of two reports |
+| `crates/aa-formats` | Bounded offline checks of file headers using explicit format profiles |
 | `crates/aa-deep` | The optional deep level: asks Ghidra or Hopper which functions use which APIs and addresses |
 | `crates/aa-interpret` | The optional AI reading: settings, engines, the read-only tool server |
 | `crates/aa-app`, `aa-worker` | What the command line and the desktop app share; the worker process |

@@ -2,13 +2,12 @@
 
 use std::borrow::Cow;
 
-use aa_core::{Detected, Digests};
+use aa_core::{Detected, Digests, FORMAT_HEADER_BYTES};
 use md5::Md5;
 use sha1::Sha1;
 use sha2::{Digest, Sha256};
 
 /// Leading bytes used for type detection.
-pub const HEAD_LENGTH: usize = 8192;
 pub const UNKNOWN_MIME: &str = "application/octet-stream";
 
 pub struct Scanned {
@@ -20,7 +19,7 @@ pub struct Scanned {
 }
 
 pub fn scan(bytes: &[u8], retain_header: bool) -> Scanned {
-    let (head, rest) = bytes.split_at(bytes.len().min(HEAD_LENGTH));
+    let (head, rest) = bytes.split_at(bytes.len().min(FORMAT_HEADER_BYTES));
     // Include the exact saved bytes in the artifact digest, even if the input is a live mapping.
     let head = if retain_header { Cow::Owned(head.to_vec()) } else { Cow::Borrowed(head) };
     let (mut md5, mut sha1, mut sha256) = (Md5::new(), Sha1::new(), Sha256::new());

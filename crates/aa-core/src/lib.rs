@@ -31,6 +31,8 @@ pub const SCHEMA_VERSION: u32 = 2;
 pub const UNRECOGNIZED_FORMAT_RULE: &str = "format.unrecognized";
 /// The filename suffix, when present, recorded as a clue for format research.
 pub const FILE_EXTENSION_FIELD: &str = "filename_extension";
+/// Largest captured prefix available to a local format profile.
+pub const FORMAT_HEADER_BYTES: usize = 8192;
 
 /// How sure a finding is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
