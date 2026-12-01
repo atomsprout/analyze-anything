@@ -16,6 +16,15 @@ VERSION=$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json,
 IDENTITY=$(security find-identity -v -p codesigning | sed -n "s/.*\"\(Developer ID Application: .*(${APPLE_TEAM_ID})\)\".*/\1/p" | head -1)
 [ -n "$IDENTITY" ] || { echo "no Developer ID Application certificate of team $APPLE_TEAM_ID in the keychain" >&2; exit 1; }
 OUT=dist/release
+echo "== check the macOS source and desktop"
+(cd apps/desktop && npm ci --no-audit --no-fund && npm run build && npm test)
+cargo fmt --all --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace
+cargo build --locked -p aa-cli --no-default-features
+python3 tools/release/check-workflow.py target/debug/analyze-anything --record out/macos-workflow.json
+(cd apps/desktop && npx playwright install webkit chromium && npm run fixture && npm run test:browser)
+
 rm -rf "$OUT"; mkdir -p "$OUT"
 notarize() { xcrun notarytool submit "$1" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_SPECIFIC_PASSWORD" --wait; }
 
@@ -39,7 +48,6 @@ tar -C "$OUT" -czf "$OUT/$NAME.tar.gz" "$NAME"
 rm -rf "$OUT/$NAME"
 
 echo "== Analyze Anything $VERSION, the desktop app"
-(cd apps/desktop && npm ci --no-audit --no-fund >/dev/null)
 # Tauri signs with the hardened runtime, notarizes the app and staples the ticket to it.
 (cd apps/desktop && APPLE_SIGNING_IDENTITY="$IDENTITY" APPLE_PASSWORD="$APPLE_SPECIFIC_PASSWORD" npx tauri build --target "$TARGET" --bundles app,dmg)
 BUNDLE="target/$TARGET/release/bundle"
@@ -48,6 +56,9 @@ DMG=$(ls "$BUNDLE"/dmg/*.dmg | head -1)
 codesign --verify --deep --strict --verbose=2 "$APP"
 xcrun stapler validate "$APP"
 spctl --assess --type execute --verbose=2 "$APP"
+# Exercise the signed app from its real window and compare its exports to the signed CLI.
+python3 tools/desktop-check/check.py "$APP/Contents/MacOS/analyze-anything-desktop" "$AA" \
+  crates/aa-android/tests/data/v1v2v3.apk crates/aa-android/tests/data/v1v2v3-entry-modified.apk --timeout 180
 # The disk image is what people download, so it carries its own ticket too.
 notarize "$DMG"
 xcrun stapler staple "$DMG"
@@ -55,4 +66,4 @@ spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG
 cp "$DMG" "$OUT/Analyze-Anything-$VERSION-arm64.dmg"
 
 echo "== done"
-(cd "$OUT" && shasum -a 256 *)
+(cd "$OUT" && shasum -a 256 "Analyze-Anything-$VERSION-arm64.dmg" "$NAME.tar.gz" > SHA256SUMS-macos && cat SHA256SUMS-macos)

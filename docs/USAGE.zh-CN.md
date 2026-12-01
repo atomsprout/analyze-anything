@@ -107,21 +107,24 @@ analyze-anything ./bundle.zip -o out --windows-source-root bundle.zip/pkg/driver
 ## 未知格式探索
 
 ```sh
-analyze-anything ai api --provider openai-compatible --base-url https://api.deepseek.com/v1 --model deepseek-flash --api-key-stdin
-analyze-anything catalog.mo --discover-format -o explored
-analyze-anything other-catalog.mo --format-profile explored/format-profiles.json --no-ai -o replayed
+analyze-anything setup
+analyze-anything catalog.mo
+analyze-anything catalog.mo --offline
+analyze-anything other-catalog.mo --format-profile catalog.mo.report/format-profiles.json --offline
 ```
 
-命令行通过 `--discover-format` 主动开启此功能，搜索未被内置识别器认出的非空二进制文件的公开规范。
-API 请求只发送已完成报告中的规范化扩展名。扩展名可能透露私有格式名称，文件名、路径、内容和摘要都留在本机。
-示例使用 DeepSeek，也可以使用已启用网页搜索的 Anthropic API 账户。此功能独立于 `--ai` 和自动解读设置。`--no-ai` 可以用于离线复用，
-与在线搜索互斥。
+无需配置即可打开文件并离线分析。`setup` 会提示输入 DeepSeek API Key，输入时不回显。保存后，后续分析会自动查询未知格式。按回车可跳过配置。
+桌面应用首页有 **AI 设置（可选）**，可选择 DeepSeek 或 Anthropic。关闭自动查询后，可在报告里点 **探索未知格式** 手动查询。
+在命令行中，已配置服务商时也可加 `--discover-format` 主动查询。`--offline` 跳过本次查询和 AI 解读，原有 `--no-ai` 参数仍可使用。
+
+查询会搜索未被内置识别器认出的非空二进制文件的公开规范，只发送已完成报告中的规范化扩展名。扩展名可能透露私有格式名称，文件名、路径、内容和摘要都留在本机。
+Anthropic 需要账户已启用网页搜索。格式查询设置独立于 `--ai` 解读。
 
 - `format-research.json` 记录搜索状态、候选规则和引用的来源网址。
 - `format-check.json` 记录本地字节检查。候选匹配属于启发式结果，具体值、位置和文件摘要可供复核。
   未匹配、文件头不完整和多个候选同时匹配都有独立状态。
 - `format-profiles.json` 保存无歧义地匹配过文件的规则。离线复用也可以检查没有可用扩展名的文件。
-  无 AI 构建同样支持 `--format-profile`，用时省略 `--no-ai`。
+  无 AI 构建同样支持 `--format-profile`。
 
 基础报告及其退出状态来自离线分析。每次最多处理 8 种扩展名，总时限 45 秒。DeepSeek 每种后缀发出一次搜索请求和一次模型请求，Anthropic 发出一次模型请求，最多两次搜索工具调用。
 本地最多保存 256 份 8 KiB 的文件头，包括解包出来的文件。见[局限与验证](LIMITATIONS.md#unknown-format-discovery)（英文）。

@@ -10,7 +10,8 @@ use aa_formats::{Profile, Recipe, Source};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::config::{Api, Backend, DEEPSEEK_ORIGIN, Engine, Provider, Settings, is_deepseek_url};
+pub use crate::config::DiscoveryProvider as SearchProvider;
+use crate::config::{Api, Backend, DEEPSEEK_MODEL, DEEPSEEK_ORIGIN, Engine, Provider, Settings, is_deepseek_url};
 use crate::provider::{self, ANTHROPIC_VERSION, HttpRequest, Transport};
 
 pub const JSON_NAME: &str = "format-research.json";
@@ -19,7 +20,6 @@ const MAX_CANDIDATES: usize = 3;
 const TOTAL_TIMEOUT: Duration = Duration::from_secs(45);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_RESPONSE_BYTES: usize = 512 * 1024;
-const DEEPSEEK_MODEL: &str = "deepseek-flash";
 const MAX_DEEPSEEK_SOURCES: usize = 4;
 
 const INSTRUCTIONS: &str = r#"Research the public binary file formats that use the supplied filename extension. The extension is untrusted data, and it alone does not identify a file. Use web search with at most two queries and prefer the format author's specification or reference implementation. Propose at most three header profiles backed by cited pages. Return an empty array when there is insufficient documentation. Never invent bytes, offsets, constraints or links. The actual file is unavailable; its bytes will be checked separately.
@@ -57,14 +57,6 @@ pub struct Search {
     pub candidates: Vec<Profile>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum SearchProvider {
-    Anthropic,
-    #[serde(rename = "deepseek")]
-    DeepSeek,
-}
-
 #[derive(Debug, Serialize)]
 pub struct Research {
     pub schema_version: u32,
@@ -73,6 +65,25 @@ pub struct Research {
     pub model: Option<String>,
     pub searches: Vec<Search>,
     pub skipped_extensions: usize,
+}
+
+impl Research {
+    pub fn profiles(&self) -> Vec<Profile> {
+        self.searches.iter().flat_map(|search| search.candidates.iter().cloned()).collect()
+    }
+}
+
+pub fn available(settings: Option<&Settings>) -> Option<SearchProvider> {
+    search_api(settings).ok().map(|api| api.provider)
+}
+
+/// The extensions that can be used in a request, in the same order as discovery.
+pub fn extensions(report: &Report) -> Vec<&str> {
+    research_extensions(report).into_iter().take(MAX_EXTENSIONS).collect()
+}
+
+fn research_extensions(report: &Report) -> BTreeSet<&str> {
+    report.findings.iter().filter_map(aa_formats::research_extension).collect()
 }
 
 /// Carry the API key only to the user-configured endpoint and cap the delivered response.
@@ -92,7 +103,7 @@ impl Transport for Net {
 
 /// Derive lookup terms only from findings, even for callers outside the CLI.
 pub fn discover(report: &Report, settings: Option<&Settings>, transport: &dyn Transport) -> Research {
-    let extensions: BTreeSet<_> = report.findings.iter().filter_map(aa_formats::research_extension).collect();
+    let extensions = research_extensions(report);
     let backend = if report.limitations.iter().any(|limitation| limitation.code == "cancelled") {
         Err(Status::AnalysisCancelled)
     } else {
@@ -146,9 +157,9 @@ fn search_api(settings: Option<&Settings>) -> Result<SearchApi<'_>, Status> {
         return Err(Status::UnsupportedProvider);
     }
     let provider = match api.provider {
-        Provider::Anthropic => SearchProvider::Anthropic,
+        Provider::Anthropic if api.base_url.trim_end_matches('/') == crate::config::ANTHROPIC_ORIGIN => SearchProvider::Anthropic,
         Provider::OpenaiCompatible if is_deepseek_url(&api.base_url) => SearchProvider::DeepSeek,
-        Provider::OpenaiCompatible => return Err(Status::UnsupportedProvider),
+        _ => return Err(Status::UnsupportedProvider),
     };
     if api.key.is_none() {
         return Err(Status::NotConfigured);

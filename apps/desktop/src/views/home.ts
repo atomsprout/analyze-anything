@@ -3,6 +3,7 @@ import { clear, el } from "../dom";
 import { group } from "../format";
 import type { Entry, WindowsSourceRoot } from "../types";
 import { sourceRootPanel } from "./source-roots";
+import { discoverySetup } from "./discovery";
 
 export interface HomeActions {
   pick(folder: boolean): void;
@@ -129,6 +130,7 @@ export function homeView(app: App, entries: Entry[], actions: HomeActions, refre
     { class: "home" },
     el("header", { class: "home-head" }, el("h1", null, "Analyze Anything"), el("p", { class: "muted" }, t("tagline"))),
     drop,
+    discoverySetup(app),
     roots.element,
     history,
     el("footer", { class: "muted small" }, t("version", { version: app.info.version })),

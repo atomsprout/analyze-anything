@@ -174,11 +174,12 @@ analyze-anything App.ipa --ai       # 分析，然后在报告旁边写出 ai.md
 ## 可选的未知格式探索
 
 ```sh
-analyze-anything ai api --provider openai-compatible --base-url https://api.deepseek.com/v1 --model deepseek-flash --api-key-stdin
-analyze-anything sample.mo --discover-format
+analyze-anything setup
+analyze-anything sample.mo
+analyze-anything sample.mo --offline
 ```
 
-命令行先写出离线报告，再只发送符合条件的文件扩展名进行网页搜索。带来源的候选格式会与本地保存的文件头做比对。`format-check.json` 记录候选匹配、字节偏移和读出的值。保存后的格式规则可以离线复用。[格式探索与离线复用](docs/USAGE.md#unknown-format-discovery)
+无需配置或密钥即可分析文件。要开启查询，可运行一次 `setup` 输入 DeepSeek API Key，或在桌面应用打开 **AI 设置（可选）**。查询在离线报告完成后进行，只发送符合条件的扩展名，并在本地用文件头校验有来源的候选格式。加 `--offline` 可跳过本次查询。`format-check.json` 记录候选匹配、字节偏移和读出的值。[格式探索与离线复用](docs/USAGE.md#unknown-format-discovery)
 
 ## 现状与规划
 

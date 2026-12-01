@@ -16,14 +16,19 @@ mod formats;
 mod selftest;
 mod supervisor;
 
+const START_HELP: &str = "Start with a file or folder, for example `analyze-anything App.ipa`. No account or key is needed.";
+#[cfg(feature = "ai")]
+const SETUP_HELP: &str = "For optional unknown-format lookup, run `analyze-anything setup`.";
+
 #[derive(Parser)]
 #[command(
     name = "analyze-anything",
     version,
     about = "Analyze any file or folder and write a report",
     override_usage = "analyze-anything <PATH> [OPTIONS]\n       analyze-anything <COMMAND>",
-    after_help = "Give a file or folder and it is analyzed: `analyze-anything App.ipa` writes the report into App.ipa.report.\nTo analyze something named like a command, write its path: `analyze-anything ./diff`."
+    before_help = START_HELP
 )]
+#[cfg_attr(feature = "ai", command(before_help = format!("{START_HELP}\n{SETUP_HELP}")))]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -104,11 +109,14 @@ enum Command {
         #[cfg(feature = "ai")]
         #[arg(long)]
         ai: bool,
-        /// Do not, even when the configuration says to after every analysis
-        #[cfg(feature = "ai")]
-        #[arg(long, conflicts_with = "ai")]
+        /// Run offline, even when optional lookup or interpretation is enabled
+        #[arg(long = "offline", alias = "no-ai")]
+        #[cfg_attr(feature = "ai", arg(conflicts_with = "ai"))]
         no_ai: bool,
     },
+    /// Set up optional format lookup with a DeepSeek API key
+    #[cfg(feature = "ai")]
+    Setup,
     /// Print the tree of files as JSON: what the input is and what is inside it, without analysis
     Inspect {
         /// File or folder to look into. It is only read, never run.
@@ -712,6 +720,40 @@ mod ai {
         config::default_path().and_then(|path| config::read_file(&path).ok()).and_then(|file| file.auto).unwrap_or(false)
     }
 
+    pub fn automatic_discovery() -> bool {
+        config::default_path()
+            .and_then(|path| config::read_file(&path).ok())
+            .filter(|file| file.discover == Some(true))
+            .and_then(|file| config::resolve_discovery(file, &|name| std::env::var(name).ok()).ok())
+            .is_some_and(|settings| aa_interpret::research::available(Some(&settings)).is_some())
+    }
+
+    pub fn discovery_settings() -> Result<aa_interpret::Settings, String> {
+        let file = config::read_file(&config_path(&None)?)?;
+        config::resolve_discovery(file, &|name| std::env::var(name).ok())
+    }
+
+    pub fn setup() -> Result<u8, String> {
+        use std::io::BufRead;
+        eprintln!("An API key is optional. With a DeepSeek key, Analyze Anything can look up unknown formats after writing the report.");
+        eprintln!("Only filename extensions are shared for lookup. Use --offline to skip it for one run.");
+        let key = if std::io::stdin().is_terminal() {
+            rpassword::prompt_password("DeepSeek API key (Enter to skip): ").map_err(|error| error.to_string())?
+        } else {
+            let mut key = String::new();
+            std::io::stdin().lock().read_line(&mut key).map_err(|error| error.to_string())?;
+            key
+        };
+        if key.trim().is_empty() {
+            println!("Analyze a file with analyze-anything <file or folder>.");
+            return Ok(0);
+        }
+        let path = config_path(&None)?;
+        config::setup_discovery(&path, config::DiscoveryProvider::DeepSeek, &key, true)?;
+        println!("Format lookup is enabled. Analyze a file with analyze-anything <file or folder>.");
+        Ok(0)
+    }
+
     pub(super) fn settings(flags: &AiFlags) -> Result<aa_interpret::Settings, String> {
         let path = config_path(&flags.config)?;
         let file = config::read_file(&path)?;
@@ -886,7 +928,6 @@ fn run(cli: Cli) -> Result<u8, String> {
             format_profile,
             #[cfg(feature = "ai")]
             ai,
-            #[cfg(feature = "ai")]
             no_ai,
         } => {
             let mut progress = StderrProgress { live: std::io::stderr().is_terminal() };
@@ -898,9 +939,6 @@ fn run(cli: Cli) -> Result<u8, String> {
             let options = Options { limits: limits(&limit_args), windows_source_roots: roots, ..Options::default() };
             // A run that was killed could not remove what it had unpacked; do it now.
             aa_engine::sweep_stale(None);
-            let capture_format_headers = format_profile.is_some();
-            #[cfg(feature = "ai")]
-            let capture_format_headers = capture_format_headers || discover_format;
             let report = if cli.analysis_worker {
                 let mut registry = Registry::standard();
                 for file in &rules {
@@ -921,8 +959,12 @@ fn run(cli: Cli) -> Result<u8, String> {
             } else {
                 let mode = format_profile.as_deref().map(formats::read_profiles).transpose()?.map(formats::Mode::Replay);
                 #[cfg(feature = "ai")]
-                let mode = if discover_format { Some(formats::Mode::Discover) } else { mode };
-                let (report, headers) = supervisor::analyze(&path, &options, run_timeout, capture_format_headers, &mut progress)?;
+                let mode = if discover_format || (!no_ai && mode.is_none() && ai::automatic_discovery()) {
+                    Some(formats::Mode::Discover { explicit: discover_format })
+                } else {
+                    mode
+                };
+                let (report, headers) = supervisor::analyze(&path, &options, run_timeout, mode.is_some(), &mut progress)?;
                 format_check = mode.map(|mode| (mode, headers));
                 report
             };
@@ -935,10 +977,15 @@ fn run(cli: Cli) -> Result<u8, String> {
                 None
             };
             #[cfg(not(feature = "ai"))]
-            let wants_ai: Option<bool> = None;
+            let wants_ai: Option<bool> = {
+                let _ = no_ai;
+                None
+            };
             (report, output, wants_ai)
         }
         Command::Inspect { path, limits } => return inspect(&path, &limits),
+        #[cfg(feature = "ai")]
+        Command::Setup => return ai::setup(),
         Command::Selftest => return selftest::run(),
         Command::Formats { json } => {
             let catalogue = aa_core::formats::catalogue().map_err(|error| error.to_string())?;

@@ -36,6 +36,34 @@ export interface Opened {
   live: boolean;
   source_present: boolean;
   windows_source_roots?: WindowsSourceRoot[];
+  unknown_formats: boolean;
+}
+
+export type DiscoveryProvider = "deepseek" | "anthropic";
+
+export interface DiscoverySettings {
+  provider: DiscoveryProvider | null;
+  automatic: boolean;
+}
+
+export interface DiscoveryPlan {
+  settings: DiscoverySettings;
+  extensions: string[];
+  live: boolean;
+  saved: DiscoveryResult | null;
+}
+
+export interface DiscoveryResult {
+  research: { searches: { extension: string; status: string }[]; skipped_extensions: number };
+  check: { artifacts: {
+    artifact: string;
+    status: string;
+    attempts: {
+      format: string;
+      source: { title: string; url: string };
+      check: { status: string; observations?: { field: string; evidence: { location: { bytes: { offset: number; length: number } }; value: string | number } }[] };
+    }[];
+  }[] };
 }
 
 export interface WindowsSourceRoot { inf: string; root: string; }
@@ -159,6 +187,10 @@ export interface Backend {
   aiGet(id: string, lang: Lang): Promise<Interpretation | null>;
   /** Has the model explain report `id`; what goes on meanwhile arrives through `aiStep`. */
   aiInterpret(id: string, lang: Lang): Promise<Interpretation>;
+  discoverySettings(): Promise<DiscoverySettings>;
+  discoveryConfigure(provider: DiscoveryProvider, key: string, automatic: boolean): Promise<DiscoverySettings>;
+  discoveryPlan(id: string): Promise<DiscoveryPlan>;
+  discoveryRun(id: string): Promise<DiscoveryResult>;
   /** Where the frame showing report `id` loads it from. */
   reportUrl(id: string, lang: Lang): string;
   on(handlers: Handlers): Promise<void>;

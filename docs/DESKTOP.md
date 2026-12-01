@@ -199,7 +199,7 @@ development host's CLI because the local release CLI build imports
 tools/release/macos.sh
 ```
 
-Builds `analyze-anything` (tar.gz) and the desktop app (DMG) for Apple silicon, signs them with a Developer ID certificate, enables the hardened runtime, and submits them for Apple notarization. It needs the environment variables `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_SPECIFIC_PASSWORD`, and that team's "Developer ID Application" certificate in the keychain. The artifacts are written to `dist/release`; the script itself uploads nothing.
+GitHub runs the Linux and Windows jobs. Run this script locally on Apple silicon macOS for the macOS checks and packages. It checks formatting, lint, the workspace tests, the no-AI CLI workflow, and the desktop page. Then it builds the CLI archive and desktop DMG, signs them with the hardened runtime, and submits them to Apple for notarization. It needs `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_SPECIFIC_PASSWORD`, and the team's "Developer ID Application" certificate in the keychain. The packages and `SHA256SUMS-macos` are written to `dist/release` for attachment to the release draft. The script publishes nothing to GitHub.
 
 Release packages are placed in the Releases of this repository, and the Homebrew definitions are in [atomsprout/homebrew-tap](https://github.com/atomsprout/homebrew-tap).
 

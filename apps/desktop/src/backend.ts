@@ -1,6 +1,6 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import type { AiStatus, AppInfo, Backend, Chunk, Diff, Entry, Handlers, Interpretation, Lang, Opened, Step } from "./types";
+import type { AiStatus, AppInfo, Backend, Chunk, Diff, DiscoveryPlan, DiscoveryResult, DiscoverySettings, Entry, Handlers, Interpretation, Lang, Opened, Step } from "./types";
 
 /** The backend when the page runs inside the app: every call is a command of the Rust side. */
 export function tauriBackend(): Backend {
@@ -22,6 +22,10 @@ export function tauriBackend(): Backend {
     aiStatus: () => invoke<AiStatus>("ai_status"),
     aiGet: (id, lang) => invoke<Interpretation | null>("ai_get", { id, lang }),
     aiInterpret: (id, lang) => invoke<Interpretation>("ai_interpret", { id, lang }),
+    discoverySettings: () => invoke<DiscoverySettings>("discovery_settings"),
+    discoveryConfigure: (provider, key, automatic) => invoke<DiscoverySettings>("discovery_configure", { provider, key, automatic }),
+    discoveryPlan: (id) => invoke<DiscoveryPlan>("discovery_plan", { id }),
+    discoveryRun: (id) => invoke<DiscoveryResult>("discovery_run", { id }),
     // Tauri encodes the ID and maps the report scheme to its WebView2 origin on Windows.
     reportUrl: (id, lang: Lang) => `${convertFileSrc(id, "report")}?lang=${lang}&host=1`,
     async on(handlers: Handlers) {

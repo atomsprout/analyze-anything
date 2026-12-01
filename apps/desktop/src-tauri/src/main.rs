@@ -10,6 +10,7 @@
 
 mod ai;
 mod commands;
+mod discovery;
 mod menu;
 mod report_page;
 mod selftest;

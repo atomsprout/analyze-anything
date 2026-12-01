@@ -129,17 +129,25 @@ Analyzing a kept report again retains its validated mappings. See
 ## Unknown-format discovery
 
 ```sh
-analyze-anything ai api --provider openai-compatible --base-url https://api.deepseek.com/v1 --model deepseek-flash --api-key-stdin
-analyze-anything catalog.mo --discover-format -o explored
-analyze-anything other-catalog.mo --format-profile explored/format-profiles.json --no-ai -o replayed
+analyze-anything setup
+analyze-anything catalog.mo
+analyze-anything catalog.mo --offline
+analyze-anything other-catalog.mo --format-profile catalog.mo.report/format-profiles.json --offline
 ```
 
-When explicitly enabled in the CLI, this searches for public specifications of nonempty binary
-files with no built-in identification. The API request contains only the normalized filename
-extension from a finding in the finished report. An extension can reveal a proprietary format
-name. Filenames, paths, file contents and digests stay local.
-The example uses DeepSeek. Anthropic is also supported when web search is enabled for the account. The search is independent of `--ai` and the AI automatic setting.
-`--no-ai` can be used with replay and conflicts with live discovery.
+Without setup, opening or analyzing a file works offline. `setup` prompts privately for a
+DeepSeek key and enables automatic lookup for unknown formats in future runs. Press Enter to
+skip. In the desktop app, open **AI settings (optional)** on the home page. You can choose
+DeepSeek or Anthropic, turn automatic lookup off, and use **Explore unknown formats** in a report
+to start a lookup manually. The terminal equivalent for a single run is `--discover-format`
+with a configured provider. `--offline` skips optional lookup and interpretation for one run.
+The earlier `--no-ai` flag still works.
+
+Lookup searches for public specifications of nonempty binary files with no built-in
+identification. It shares only normalized filename extensions from findings in the finished
+report. An extension can reveal a proprietary format name. Filenames, paths, file contents and
+digests stay local. Anthropic requires web search for the account. Format lookup settings
+are independent of `--ai` interpretation.
 
 - `format-research.json` records search status, candidate profiles and cited source URLs.
 - `format-check.json` records the results of local byte checks. A candidate match is heuristic.
@@ -147,8 +155,7 @@ The example uses DeepSeek. Anthropic is also supported when web search is enable
   Unmatched, incomplete and ambiguous cases have their own status.
 - `format-profiles.json` saves profiles that matched an artifact without ambiguity. Replay
   uses these rules on eligible headers, including files with no usable extension. The
-  `--format-profile` option is also available in builds with no AI feature (omit `--no-ai`
-  on those builds).
+  `--format-profile` option is also available in builds with no AI feature.
 
 The normal report and its exit status retain the offline result. The search considers up to
 eight distinct extensions and runs for up to 45 seconds. DeepSeek makes one search request

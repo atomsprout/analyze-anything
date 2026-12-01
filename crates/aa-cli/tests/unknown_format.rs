@@ -95,6 +95,53 @@ fn checks_real_and_invalid_archive_members_against_a_saved_profile() {
 
 #[cfg(feature = "ai")]
 #[test]
+fn guided_setup_is_optional_and_offline_still_works_after_setup() {
+    use std::process::Stdio;
+
+    let temp = tempfile::tempdir().expect("temp folder");
+    let config = temp.path().join("config.toml");
+    let run_setup = |key: &[u8]| {
+        let mut child = Command::new(ANALYZE)
+            .arg("setup")
+            .env("AA_CONFIG", &config)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("launch setup");
+        child.stdin.take().expect("setup prompt").write_all(key).expect("enter a response");
+        child.wait_with_output().expect("setup completes")
+    };
+    success(run_setup(b"\n"));
+    assert!(!config.exists());
+    let setup = run_setup(b"mock-discovery-key\n");
+    assert!(!String::from_utf8_lossy(&setup.stdout).contains("mock-discovery-key"));
+    assert!(!String::from_utf8_lossy(&setup.stderr).contains("mock-discovery-key"));
+    success(setup);
+    let saved = aa_interpret::config::read_file(&config).expect("read saved settings");
+    assert_eq!(saved.discover, Some(true));
+    assert!(saved.discovery.is_some());
+
+    let catalog = temp.path().join("catalog.mo");
+    let text = temp.path().join("notes.txt");
+    let ordinary = temp.path().join("ordinary");
+    let offline = temp.path().join("offline");
+    let recognized = temp.path().join("recognized");
+    std::fs::write(&catalog, CATALOG).expect("catalog bytes");
+    std::fs::write(&text, b"ordinary text\n").expect("plain text");
+    success(analyze(&catalog, &ordinary, &temp.path().join("unconfigured")).output().expect("no setup needed"));
+    success(analyze(&catalog, &offline, &config).arg("--offline").output().expect("skip configured lookup"));
+    success(analyze(&text, &recognized, &config).output().expect("configured lookup skips recognized files"));
+    assert_eq!(
+        std::fs::read(ordinary.join("report.json")).expect("ordinary report"),
+        std::fs::read(offline.join("report.json")).expect("offline report")
+    );
+    assert!(!offline.join("format-research.json").exists());
+    assert!(!recognized.join("format-research.json").exists());
+}
+
+#[cfg(feature = "ai")]
+#[test]
 fn opt_in_without_credentials_keeps_the_base_report_and_records_the_reason() {
     let temp = tempfile::tempdir().expect("temp folder");
     let input = temp.path().join("catalog.MO");

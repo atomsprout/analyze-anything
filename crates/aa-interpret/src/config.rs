@@ -50,6 +50,22 @@ pub enum Provider {
     OpenaiCompatible,
 }
 
+/// Services that can look up public format specifications.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DiscoveryProvider {
+    #[serde(rename = "deepseek")]
+    DeepSeek,
+    Anthropic,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DiscoveryConfig {
+    provider: DiscoveryProvider,
+    api_key: String,
+}
+
 impl Provider {
     pub fn id(self) -> &'static str {
         match self {
@@ -68,6 +84,11 @@ pub struct Overrides {
     /// True to interpret after every analysis, without `--ai`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub auto: Option<bool>,
+    /// Look up unknown formats after the finished report is written.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub discover: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub discovery: Option<DiscoveryConfig>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub provider: Option<Provider>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -154,10 +175,45 @@ pub const DEFAULT_ANTHROPIC_MODEL: &str = "claude-opus-5-5";
 pub const DEFAULT_OLLAMA_URL: &str = "http://localhost:11434/v1";
 pub const DEFAULT_MAX_TURNS: u32 = 12;
 const DEFAULT_TIMEOUT_SECONDS: u64 = 600;
+pub(crate) const ANTHROPIC_ORIGIN: &str = "https://api.anthropic.com";
 pub(crate) const DEEPSEEK_ORIGIN: &str = "https://api.deepseek.com";
+pub(crate) const DEEPSEEK_MODEL: &str = "deepseek-flash";
 
 pub(crate) fn is_deepseek_url(url: &str) -> bool {
     matches!(url.trim_end_matches('/'), DEEPSEEK_ORIGIN | "https://api.deepseek.com/v1")
+}
+
+/// Configure an official format research service from the CLI or desktop setup form.
+pub fn setup_discovery(path: &Path, provider: DiscoveryProvider, key: &str, automatic: bool) -> Result<(), String> {
+    let key = key.trim();
+    if key.is_empty() || key.len() > 1024 || key.bytes().any(|byte| !byte.is_ascii_graphic()) {
+        return Err("enter a valid API key".into());
+    }
+    let mut settings = read_file(path)?;
+    settings.discovery = Some(DiscoveryConfig { provider, api_key: key.into() });
+    settings.discover = Some(automatic);
+    write_file(path, &settings)
+}
+
+pub fn set_discovery_automatic(path: &Path, automatic: bool) -> Result<(), String> {
+    let mut settings = read_file(path)?;
+    settings.discover = Some(automatic);
+    write_file(path, &settings)
+}
+
+/// Prefer the dedicated credentials, falling back to an existing API configuration for explicit lookup.
+pub fn resolve_discovery(file: Overrides, env: &dyn Fn(&str) -> Option<String>) -> Result<Settings, String> {
+    let Some(discovery) = file.discovery else { return resolve(file, Overrides::default(), env) };
+    let (provider, model, base_url) = match discovery.provider {
+        DiscoveryProvider::DeepSeek => (Provider::OpenaiCompatible, DEEPSEEK_MODEL, format!("{DEEPSEEK_ORIGIN}/v1")),
+        DiscoveryProvider::Anthropic => (Provider::Anthropic, DEFAULT_ANTHROPIC_MODEL, ANTHROPIC_ORIGIN.into()),
+    };
+    Ok(Settings {
+        engine: Engine::Api,
+        backend: Backend::Api(Api { provider, model: model.into(), base_url, key: Some(discovery.api_key) }),
+        max_turns: DEFAULT_MAX_TURNS,
+        timeout: Duration::from_secs(file.timeout_seconds.unwrap_or(DEFAULT_TIMEOUT_SECONDS).max(1)),
+    })
 }
 
 /// Where the configuration file is: `AA_CONFIG`, else `.analyze-anything/config.toml` in the
@@ -179,7 +235,7 @@ pub fn read_file(path: &Path) -> Result<Overrides, String> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Overrides::default()),
         Err(error) => return Err(format!("cannot read {}: {error}", path.display())),
     };
-    parse(&text).map_err(|error| format!("{}: {error}", path.display()))
+    parse(&text).map_err(|_| format!("invalid AI configuration in {}", path.display()))
 }
 
 /// The `[ai]` table of a configuration file's text.
@@ -205,30 +261,29 @@ pub fn readable_by_others(path: &Path) -> bool {
 /// Writes `settings` as the `[ai]` table of the file at `path`, readable by the user alone.
 /// The file must hold nothing else: this program does not rewrite what it did not write.
 pub fn write_file(path: &Path, settings: &Overrides) -> Result<(), String> {
-    if let Ok(text) = std::fs::read_to_string(path) {
-        let table: toml::Table = toml::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))?;
+    use std::io::Write;
+
+    let target = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
+    let path = target.as_path();
+    let cannot = |error: std::io::Error| format!("cannot write {}: {error}", path.display());
+    let current = match std::fs::read_to_string(path) {
+        Ok(text) => Some(text),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => return Err(cannot(error)),
+    };
+    if let Some(text) = current {
+        let table: toml::Table = toml::from_str(&text).map_err(|_| format!("invalid AI configuration in {}", path.display()))?;
         if table.keys().any(|key| key != "ai") {
             return Err(format!("{} holds more than an [ai] table; edit it by hand", path.display()));
         }
     }
     let text = toml::to_string(&ConfigFile { ai: Some(settings.clone()) }).map_err(|error| error.to_string())?;
-    if let Some(folder) = path.parent() {
-        std::fs::create_dir_all(folder).map_err(|error| format!("cannot create {}: {error}", folder.display()))?;
-    }
-    let cannot = |error: std::io::Error| format!("cannot write {}: {error}", path.display());
-    #[cfg(unix)]
-    {
-        use std::io::Write;
-        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
-        let mut file = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(path).map_err(cannot)?;
-        // An existing file keeps its mode when opened; a key must not stay readable by others.
-        file.set_permissions(std::fs::Permissions::from_mode(0o600)).map_err(cannot)?;
-        file.write_all(text.as_bytes()).map_err(cannot)
-    }
-    #[cfg(not(unix))]
-    {
-        std::fs::write(path, text).map_err(cannot)
-    }
+    let folder = path.parent().filter(|folder| !folder.as_os_str().is_empty()).unwrap_or_else(|| Path::new("."));
+    std::fs::create_dir_all(folder).map_err(|error| format!("cannot create {}: {error}", folder.display()))?;
+    let mut file = tempfile::NamedTempFile::new_in(folder).map_err(cannot)?;
+    file.write_all(text.as_bytes()).map_err(cannot)?;
+    file.persist(path).map_err(|error| cannot(error.error))?;
+    Ok(())
 }
 
 /// Puts flags over the file and fills in what the engine implies. `env` looks up an environment
@@ -445,6 +500,23 @@ mod tests {
         assert!(parse("[ai]\nengin = \"claude\"\n").is_err());
         assert_eq!(parse("[other]\nx = 1\n").expect("parses"), Overrides::default());
         assert_eq!(read_file(Path::new("/nonexistent/analyze-anything/config.toml")).expect("reads"), Overrides::default());
+    }
+
+    #[test]
+    fn guided_discovery_preserves_interpretation_and_scopes_its_key() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let path = folder.path().join("config.toml");
+        std::fs::write(&path, "[ai]\nengine = \"claude\"\nauto = true\n").expect("write interpretation settings");
+        setup_discovery(&path, DiscoveryProvider::DeepSeek, " local-test-key ", true).expect("configure lookup");
+        let file = read_file(&path).expect("read configuration");
+        assert_eq!(file.engine, Some(Engine::Claude));
+        assert_eq!(file.auto, Some(true));
+        assert_eq!(file.discover, Some(true));
+        let discovery = resolve_discovery(file, &|_| Some("another-provider-key".into())).expect("resolve discovery");
+        assert_eq!(api(&discovery).key.as_deref(), Some("local-test-key"));
+        assert!(is_deepseek_url(&api(&discovery).base_url));
+        set_discovery_automatic(&path, false).expect("disable automatic only");
+        assert_eq!(read_file(&path).expect("read configuration").discover, Some(false));
     }
 
     #[test]

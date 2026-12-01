@@ -88,11 +88,12 @@ async function start(): Promise<void> {
     }
   };
 
-  const openReport = async (id: string) => {
+  const openReport = async (id: string, justAnalyzed = false) => {
     try {
       const opened = await backend.openReport(id);
       const view = reportView(app, opened, { home: () => void goHome(), reanalyze: (path) => void analyze(path, opened.windows_source_roots ?? []) });
       show({ name: "report", view, id }, view.element);
+      if (justAnalyzed) view.discoverAutomatically();
     } catch (error) {
       app.toast(String(error), true);
       await goHome();
@@ -148,7 +149,7 @@ async function start(): Promise<void> {
     progress: (step) => {
       if (screen?.name === "progress") screen.view.step(step);
     },
-    done: (entry) => void openReport(entry.id),
+    done: (entry) => void openReport(entry.id, true),
     failed: (message) => {
       app.toast(app.t("failed", { message }), true);
       void goHome();

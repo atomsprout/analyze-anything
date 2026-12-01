@@ -173,11 +173,12 @@ You choose who does it: a model service you have an API key for (Claude, or anyt
 ## Optional unknown-format discovery
 
 ```sh
-analyze-anything ai api --provider openai-compatible --base-url https://api.deepseek.com/v1 --model deepseek-flash --api-key-stdin
-analyze-anything sample.mo --discover-format
+analyze-anything setup
+analyze-anything sample.mo
+analyze-anything sample.mo --offline
 ```
 
-The CLI writes the offline report, then sends only eligible filename extensions for a web search. It checks cited format candidates against the captured file headers locally. Candidate matches include byte offsets and decoded values in `format-check.json`. Saved profiles can be replayed offline. [Format discovery and replay](docs/USAGE.md#unknown-format-discovery)
+You can analyze files without setup or a key. To enable lookup, enter a DeepSeek key once in `setup`, or open **AI settings (optional)** in the desktop app. Lookup sends only eligible filename extensions after the offline report is ready and checks cited candidates against file headers locally. `--offline` skips lookup for a run. Candidate matches include byte offsets and decoded values in `format-check.json`. [Format discovery and replay](docs/USAGE.md#unknown-format-discovery)
 
 ## Status and roadmap
 

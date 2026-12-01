@@ -1,5 +1,7 @@
 //! Bounded, offline checks for declarative descriptions of otherwise unknown file headers.
 
+pub mod checks;
+
 use aa_core::{Artifact, Evidence, FILE_EXTENSION_FIELD, FORMAT_HEADER_BYTES, Location, UNRECOGNIZED_FORMAT_RULE};
 use serde::{Deserialize, Serialize};
 

@@ -114,12 +114,22 @@ impl Worker {
         limits: crate::protocol::LimitOverrides,
         windows_source_roots: Vec<aa_engine::WindowsSourceRoot>,
     ) -> Result<(), WorkerError> {
+        self.analyze_with_format_headers(path, limits, windows_source_roots, false)
+    }
+
+    pub fn analyze_with_format_headers(
+        &mut self,
+        path: &Path,
+        limits: crate::protocol::LimitOverrides,
+        windows_source_roots: Vec<aa_engine::WindowsSourceRoot>,
+        retain_format_headers: bool,
+    ) -> Result<(), WorkerError> {
         let request = Request::Analyze {
             path: path.to_path_buf(),
             scratch: self.scratch.clone(),
             limits,
             windows_source_roots,
-            retain_format_headers: false,
+            retain_format_headers,
         };
         self.send(&request)
     }

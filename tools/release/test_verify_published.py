@@ -51,6 +51,11 @@ class VerificationTests(unittest.TestCase):
     def test_exact_asset_contract_and_checksum_target_authority(self):
         names, archives, desktop = VERIFIER.expected_assets("v9.8.7", "9.8.7")
         self.assertEqual((len(names), len(archives), len(desktop)), (11, 4, 2))
+        cloud, cloud_archives, cloud_desktop = VERIFIER.expected_assets("v9.8.7", "9.8.7", "linux-windows")
+        signed, signed_archives, signed_desktop = VERIFIER.expected_assets("v9.8.7", "9.8.7", "signed-macos")
+        self.assertEqual((len(cloud), len(signed)), (9, 12))
+        self.assertEqual((cloud_archives, cloud_desktop), (signed_archives, signed_desktop))
+        self.assertEqual(signed - cloud, VERIFIER.signed_mac_assets("9.8.7") | {"SHA256SUMS-macos"})
         release = {"assets": [{"name": name, "size": 1, "state": "uploaded"} for name in sorted(names)]}
         self.assertEqual(set(VERIFIER.metadata_assets(release, names)), names)
         release["assets"].append(dict(release["assets"][0]))

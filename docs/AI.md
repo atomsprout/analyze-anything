@@ -98,7 +98,9 @@ The `command` engine starts your program in an empty folder. It receives the ins
 
 ## In the desktop app
 
-A report in the desktop app has an **AI interpretation** button (View ▸ AI Interpretation, ⌘I) that opens a panel beside the report. The settings are the same file as the command line's; the app has no settings of its own, and where nothing is set up the panel says so and shows the commands above. Before anything is asked, the panel says who would be asked and that findings of the report, never the analyzed files, are handed over; nothing happens until you press **Interpret**.
+The desktop home page has **AI settings (optional)** for unknown-format lookup. This uses the same settings as `analyze-anything setup` and can also be opened from a report with unknown formats. The settings let you choose a provider and enable automatic lookup. A manually started lookup shows the extension list and provider before sending the request. See [unknown-format discovery](USAGE.md#unknown-format-discovery).
+
+A report also has an **AI interpretation** button (View ▸ AI Interpretation, ⌘I) that opens a panel beside the report. Interpretation uses the independent configuration above. Before you press **Interpret**, the panel shows who would be asked and what parts of the report the service can read.
 
 The statements are shown as a model's, each followed by the findings it rests on; clicking one shows that finding in the report. The interpretation is kept with the report in the history, one per language, goes when the report is deleted, and is written as `ai.json` and `ai.md` into a folder exported afterwards.
 
