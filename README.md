@@ -4,7 +4,11 @@
 
 [Website](https://atomsprout.com/analyze-anything/) · [Examples](https://atomsprout.com/analyze-anything/#examples) · [Roadmap](docs/ROADMAP.md)
 
-Give it any artifact on your computer — an IPA, an APK, a macOS app, a DMG or pkg, a Windows installer or program folder, an archive, a folder, any file — and get a report you can trust and trace: every finding carries its evidence (which file, where in it, what was read there) and a confidence, and whatever could not be analyzed is listed under coverage and limitations.
+<!-- formats:begin -->
+**40 built-in format families** (35 primary and 5 compression), with 11 declaration families tracked separately. See the [supported profiles and limits](docs/FORMATS.md), or run `analyze-anything formats --json`.
+<!-- formats:end -->
+
+Add an API key to [discover more formats as you encounter them](#optional-unknown-format-discovery). Open an app package, installer, archive or any file or folder to get an offline report with evidence and a confidence level for each finding.
 
 ```
 analyze-anything App.ipa
@@ -61,10 +65,9 @@ The [latest release](https://github.com/atomsprout/analyze-anything/releases/lat
 
 ## Use
 
-Release 0.2.6 includes the Arch/ar, Linux declaration, SquashFS/AppImage/snap, wheel/npm/JAR and
-Alpine/Flatpak/OCI/Docker/LZ4 profiles. Four stable releases completed the ordered
-30 → 33 → 36 → 40 family expansion. The release pipeline checks extracted CLI analysis,
-offline queries, agent cancellation and EOF cleanup. See the
+Release 0.2.7 adds guided API key setup and unknown-format discovery in the CLI and desktop app.
+You can analyze a file by passing its path or dropping it into the app. The release pipeline checks
+extracted CLI analysis, offline queries, agent cancellation and EOF cleanup. See the
 [release qualification](docs/spikes/delivery-qualification.md#format-breadth-releases) and
 [real-report review](docs/spikes/report-workflow.md).
 
@@ -84,11 +87,7 @@ Reports about public releases of open-source software, as PDFs, are on the [webs
 
 ## What it reads
 
-The catalogue below describes the bounded profiles shipped in 0.2.6. Each sample, source revision and runtime retains its documented qualification scope; see the [release record](docs/spikes/delivery-qualification.md#format-breadth-releases).
-
-<!-- formats:begin -->
-**35 primary format families + 5 compression formats (40 total)**, with 11 declaration families tracked separately. See the [supported profiles and limits](docs/FORMATS.md), or run `analyze-anything formats --json`.
-<!-- formats:end -->
+The catalogue below describes the built-in profiles available in 0.2.7. See the [release record](docs/spikes/delivery-qualification.md#format-breadth-releases) for the scope verified on specific samples and runtimes.
 
 | | |
 |---|---|

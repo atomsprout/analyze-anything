@@ -86,9 +86,9 @@ def main():
     primary, compression, declarations = counts["primary"], counts["compression"], counts["declaration"]
     total = primary + compression
     public = {
-        ROOT / "README.md": f"**{primary} primary format families + {compression} compression formats ({total} total)**, with {declarations} declaration families tracked separately. See the [supported profiles and limits](docs/FORMATS.md), or run `analyze-anything formats --json`.",
-        ROOT / "README.zh-CN.md": f"**{primary} 类主要格式＋{compression} 种压缩格式（共 {total} 类）**，另列 {declarations} 类声明格式。详见[支持范围与限制](docs/FORMATS.md)，或运行 `analyze-anything formats --json`。",
-        ROOT / "site/index.html": f'<a class="chip" href="https://github.com/atomsprout/analyze-anything/blob/main/docs/FORMATS.md">{total} format families</a>',
+        ROOT / "README.md": f"**{total} built-in format families** ({primary} primary and {compression} compression), with {declarations} declaration families tracked separately. See the [supported profiles and limits](docs/FORMATS.md), or run `analyze-anything formats --json`.",
+        ROOT / "README.zh-CN.md": f"**内置 {total} 类格式**（{primary} 类主要格式和 {compression} 种压缩格式），另列 {declarations} 类声明格式。详见[支持范围与限制](docs/FORMATS.md)，或运行 `analyze-anything formats --json`。",
+        ROOT / "site/index.html": f'    <h1><span class="hl">{total} format families</span> built in. Discover more with AI.</h1>',
     }
     pattern = re.compile(r"(<!-- formats:begin -->\n).*?(\n\s*<!-- formats:end -->)", re.DOTALL)
     for path, body in public.items():

@@ -4,7 +4,11 @@
 
 [网站](https://atomsprout.com/analyze-anything/) · [例子](https://atomsprout.com/analyze-anything/#examples) · [路线图](docs/ROADMAP.md)
 
-把电脑上的任意产物交给它——IPA、APK、macOS 应用、DMG 或 pkg、Windows 安装包或程序目录、压缩包、文件夹、任意文件——得到一份可靠、可溯源的报告：每条结论都带证据（来自哪个文件、哪个位置、读到了什么）和置信度，没能分析的部分如实列在“覆盖度与局限”里。
+<!-- formats:begin -->
+**内置 40 类格式**（35 类主要格式和 5 种压缩格式），另列 11 类声明格式。详见[支持范围与限制](docs/FORMATS.md)，或运行 `analyze-anything formats --json`。
+<!-- formats:end -->
+
+配置 API Key 后，可以[随用随探索新格式](#可选的未知格式探索)。打开应用包、安装包、压缩包或任意文件和文件夹，即可得到一份离线报告。每条结论都附带证据和置信度。
 
 ```
 analyze-anything App.ipa
@@ -63,9 +67,8 @@ target/release/analyze-anything <文件或文件夹>
 
 ## 使用
 
-0.2.6 版本包含 Arch/ar、Linux 声明、SquashFS/AppImage/snap、wheel/npm/JAR 以及
-Alpine/Flatpak/OCI/Docker/LZ4 范围。四次正式发布已按顺序完成 30 → 33 → 36 → 40 类的扩展。
-发布流程会检查解压后的 CLI 分析、离线查询、agent 取消和 EOF 清理。
+0.2.7 在命令行和桌面版中加入 API Key 配置引导和未知格式探索。
+传入文件路径或拖进应用即可分析。发布流程会检查解压后的 CLI 分析、离线查询、agent 取消和 EOF 清理。
 详见[发行验收记录](docs/spikes/delivery-qualification.md#format-breadth-releases)及
 [真实报告验收记录](docs/spikes/report-workflow.md)。
 
@@ -85,11 +88,7 @@ analyze-anything verify out/                      # 输出文件有没有被改�
 
 ## 能读什么
 
-下面的目录描述 0.2.6 已交付的有界支持范围。各个样本、源码修订及运行环境仍以记录的验收范围为准；详见[发行记录](docs/spikes/delivery-qualification.md#format-breadth-releases)。
-
-<!-- formats:begin -->
-**35 类主要格式＋5 种压缩格式（共 40 类）**，另列 11 类声明格式。详见[支持范围与限制](docs/FORMATS.md)，或运行 `analyze-anything formats --json`。
-<!-- formats:end -->
+下面是 0.2.7 的内置格式目录。具体样本和运行环境的验证范围见[发行记录](docs/spikes/delivery-qualification.md#format-breadth-releases)。
 
 | | |
 |---|---|

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Analyze Anything</title>
-<meta name="description" content="Give it any app package, installer or file and get a report where every finding shows its evidence. Static, offline, open source.">
+<meta name="description" content="Analyze files offline and get a report backed by evidence. Add an API key to look up unfamiliar formats and check candidate file headers locally.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
 :root {
@@ -40,9 +40,6 @@ h1 .hl { background: linear-gradient(transparent 62%, var(--sun) 62%); }
 .cmd .p { color: var(--sun); }
 .copy { border: 0; border-radius: 11px; background: var(--sun); color: var(--ink); font: inherit; font-weight: 800; font-size: 14px; padding: 7px 12px; cursor: pointer; flex: none; }
 .copy:hover { background: #ffd966; }
-.chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; }
-.chip { padding: 7px 15px; border-radius: 999px; font-weight: 800; font-size: 15px; border: 2px solid var(--ink); background: var(--card); }
-.chip:nth-child(1) { background: #ffe9a8; } .chip:nth-child(2) { background: #ffd0c9; } .chip:nth-child(3) { background: #c9eefc; } .chip:nth-child(4) { background: #dcf5b8; } .chip:nth-child(5) { background: #ffd6e3; }
 
 section { padding: 44px 0; }
 h2 { font-size: clamp(27px, 3.6vw, 38px); margin: 0 0 8px; letter-spacing: -0.01em; font-weight: 900; }
@@ -96,6 +93,7 @@ h2 { font-size: clamp(27px, 3.6vw, 38px); margin: 0 0 8px; letter-spacing: -0.01
 .ev b { display: block; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 6px; }
 .ev .mono { display: block; overflow-x: auto; white-space: nowrap; color: var(--ink); }
 .note { font-size: 13.5px; color: var(--soft); margin-top: 12px; }
+#discovery .note { font-size: 16px; max-width: 680px; }
 ul.plain { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
 ul.plain li { display: flex; gap: 12px; align-items: flex-start; }
 ul.plain li::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 50%; margin-top: 7px; border: 2px solid var(--ink); background: var(--sun); }
@@ -105,7 +103,7 @@ table { width: 100%; border-collapse: separate; border-spacing: 0; background: v
 th, td { text-align: left; padding: 14px 18px; vertical-align: top; border-bottom: 2px solid var(--line); font-size: 16px; }
 tr:last-child th, tr:last-child td { border-bottom: 0; }
 th { width: 130px; font-weight: 900; white-space: nowrap; }
-tr:nth-child(1) th { background: #ffe9a8; } tr:nth-child(2) th { background: #dcf5b8; } tr:nth-child(3) th { background: #c9eefc; } tr:nth-child(4) th { background: #ffd6e3; }
+tr:nth-child(1) th { background: #ffe9a8; } tr:nth-child(2) th { background: #dcf5b8; } tr:nth-child(3) th { background: #c9eefc; } tr:nth-child(4) th { background: #ffd6e3; } tr:nth-child(5) th { background: #ffe9a8; }
 td { color: var(--soft); }
 
 pre { margin: 0; background: var(--ink); color: #fff8ea; padding: 18px 20px; border-radius: 18px; overflow-x: auto; font-size: 14.5px; line-height: 1.7; }
@@ -136,20 +134,32 @@ footer { padding: 34px 0 50px; color: var(--soft); font-size: 15px; border-top: 
 
   <div class="hero">
     <div class="sun" aria-hidden="true"></div><div class="blob b1" aria-hidden="true"></div><div class="blob b2" aria-hidden="true"></div><div class="blob b3" aria-hidden="true"></div>
-    <h1>Know what is <span class="hl">inside</span> any app, installer or file.</h1>
-    <p class="lead">One command gives you a report where every finding shows its evidence: which file, where in it, and what was read there.</p>
+    <!-- formats:begin -->
+    <h1><span class="hl">40 format families</span> built in. Discover more with AI.</h1>
+    <!-- formats:end -->
+    <p class="lead">Drop in a file or folder to get an offline report with evidence, no key required. Add an API key to explore unfamiliar formats as you encounter them.</p>
     <div class="cmd"><code><span class="p">$</span> analyze-anything App.ipa</code><button class="copy" type="button" data-copy="analyze-anything App.ipa">Copy</button></div>
-    <div class="chips">
-      <span class="chip">Static only</span>
-      <span class="chip">Works offline</span>
-      <span class="chip">Same input, same report</span>
-      <span class="chip">Written in Rust</span>
-      <span class="chip">Open source</span>
-      <!-- formats:begin -->
-<a class="chip" href="https://github.com/atomsprout/analyze-anything/blob/main/docs/FORMATS.md">40 format families</a>
-      <!-- formats:end -->
+    <div class="cta">
+      <a class="btn" href="#install">Install Analyze Anything</a>
+      <a class="btn alt" href="#discovery">Explore unknown formats</a>
     </div>
   </div>
+
+  <section id="discovery">
+    <h2>Explore beyond the built-in formats</h2>
+    <p class="sub">With an API key, Analyze Anything can look up public specifications for unfamiliar binary formats when they turn up. The offline report is ready before lookup begins.</p>
+    <div class="two">
+      <div class="card c-sky">
+        <h3>Search by extension. Check the bytes locally.</h3>
+        <p>Lookup shares only eligible file extensions. When it finds a candidate, the app checks structural fields in the local file header and shows what matched, with the source and byte offsets. A saved profile can be used offline.</p>
+      </div>
+      <div class="card c-lime">
+        <h3>Turn on lookup once</h3>
+        <p>Run <code>analyze-anything setup</code> with a DeepSeek API key. On desktop, open <strong>AI settings (optional)</strong> to enable automatic lookup, or choose <strong>Explore unknown formats</strong> on a report.</p>
+      </div>
+    </div>
+    <p class="note">In a live DeepSeek test, Analyze Anything found the GNU gettext specification for a <code>.mo</code> file and read a message count of 223 from its header. Results depend on the available specifications and the bytes that can be checked. <a href="https://github.com/atomsprout/analyze-anything/blob/main/docs/USAGE.md#unknown-format-discovery">Read the format discovery guide</a></p>
+  </section>
 
   <section id="examples">
     <h2>See it on real software</h2>
@@ -168,9 +178,9 @@ footer { padding: 34px 0 50px; color: var(--soft); font-size: 15px; border-top: 
             <li>This is an iOS app package (IPA).</li>
             <li>The main program is signed with an Apple distribution certificate (team CK5SXRTBR7).</li>
           </ul>
-          <p class="ex-count">190 files read · 235 findings: 15 low, 220 neutral facts</p>
+          <p class="ex-count">190 files read · 287 findings: 15 low, 272 neutral facts</p>
         </div>
-        <div class="ex-links"><a class="btn" href="examples/ipa.pdf" target="_blank" rel="noopener">Open the PDF report</a><span class="dim">PDF · 20 pages · 556.6 KB</span></div>
+        <div class="ex-links"><a class="btn" href="examples/ipa.pdf" target="_blank" rel="noopener">Open the PDF report</a><span class="dim">PDF · 23 pages · 646.3 KB</span></div>
       </article>
       <article class="ex c-lime">
         <div class="tags"><span class="tag sec">Android app · APK</span></div>
@@ -184,9 +194,9 @@ footer { padding: 34px 0 50px; color: var(--soft); font-size: 15px; border-top: 
             <li>This is an Android app package (APK).</li>
             <li>The signing certificate&#x27;s SHA-256 fingerprint is 43238d512c1e5eb2d6569f4a3afbf5523418b82e0a3ed1552770abb9a9c9ccab.</li>
           </ul>
-          <p class="ex-count">977 files read · 110 findings: 2 medium, 21 low, 87 neutral facts</p>
+          <p class="ex-count">977 files read · 650 findings: 2 medium, 21 low, 627 neutral facts</p>
         </div>
-        <div class="ex-links"><a class="btn" href="examples/apk.pdf" target="_blank" rel="noopener">Open the PDF report</a><span class="dim">PDF · 26 pages · 755.8 KB</span></div>
+        <div class="ex-links"><a class="btn" href="examples/apk.pdf" target="_blank" rel="noopener">Open the PDF report</a><span class="dim">PDF · 29 pages · 847.1 KB</span></div>
       </article>
       <article class="ex c-sun">
         <div class="tags"><span class="tag sec">macOS disk image · DMG</span></div>
@@ -200,9 +210,9 @@ footer { padding: 34px 0 50px; color: var(--soft); font-size: 15px; border-top: 
             <li>This is a macOS disk image (DMG); the file system inside it was read.</li>
             <li>The main program is signed with a Developer ID certificate (team XSYZ3E4B7D), the way macOS software is distributed outside the App Store.</li>
           </ul>
-          <p class="ex-count">160 files read · 141 findings: 141 neutral facts</p>
+          <p class="ex-count">160 files read · 258 findings: 258 neutral facts</p>
         </div>
-        <div class="ex-links"><a class="btn" href="examples/dmg.pdf" target="_blank" rel="noopener">Open the PDF report</a><span class="dim">PDF · 18 pages · 475.1 KB</span></div>
+        <div class="ex-links"><a class="btn" href="examples/dmg.pdf" target="_blank" rel="noopener">Open the PDF report</a><span class="dim">PDF · 20 pages · 522.8 KB</span></div>
       </article>
       <article class="ex c-orange">
         <div class="tags"><span class="tag sec">macOS installer · pkg</span></div>
@@ -215,9 +225,9 @@ footer { padding: 34px 0 50px; color: var(--soft); font-size: 15px; border-top: 
           <ul>
             <li>This is a macOS installer package (pkg).</li>
           </ul>
-          <p class="ex-count">4,894 files read · 47 findings: 2 medium, 4 low, 41 neutral facts</p>
+          <p class="ex-count">4,897 files read · 82 findings: 2 medium, 4 low, 76 neutral facts</p>
         </div>
-        <div class="ex-links"><a class="btn" href="examples/pkg.pdf" target="_blank" rel="noopener">Open the PDF report</a><span class="dim">PDF · 22 pages · 743.7 KB</span></div>
+        <div class="ex-links"><a class="btn" href="examples/pkg.pdf" target="_blank" rel="noopener">Open the PDF report</a><span class="dim">PDF · 28 pages · 841.1 KB</span></div>
       </article>
       <article class="ex c-coral">
         <div class="tags"><span class="tag sec">Windows installer · NSIS</span></div>
@@ -231,9 +241,9 @@ footer { padding: 34px 0 50px; color: var(--soft); font-size: 15px; border-top: 
             <li>This is a Windows installer in NSIS V3, Unicode strings, Lzma compression (Solid) format.</li>
             <li>The input file carries an Authenticode signature by NOTEPAD++; the file matches the signature, and the signature and the embedded certificate chain verify.</li>
           </ul>
-          <p class="ex-count">270 files read · 215 findings: 2 medium, 28 low, 185 neutral facts</p>
+          <p class="ex-count">270 files read · 223 findings: 2 medium, 28 low, 193 neutral facts</p>
         </div>
-        <div class="ex-links"><a class="btn" href="examples/nsis.pdf" target="_blank" rel="noopener">Open the PDF report</a><span class="dim">PDF · 20 pages · 663.3 KB</span></div>
+        <div class="ex-links"><a class="btn" href="examples/nsis.pdf" target="_blank" rel="noopener">Open the PDF report</a><span class="dim">PDF · 24 pages · 724.7 KB</span></div>
       </article>
       <article class="ex c-pink">
         <div class="tags"><span class="tag sec">Windows installer · MSI</span></div>
@@ -247,9 +257,9 @@ footer { padding: 34px 0 50px; color: var(--soft); font-size: 15px; border-top: 
             <li>This is a Windows installer in Windows Installer database, platform x64, built with Windows Installer XML v2.0.3719.0 (candle/light) format.</li>
             <li>There are 8 Windows executables; 8 are unsigned and the rest are signed by 0 distinct signers.</li>
           </ul>
-          <p class="ex-count">111 files read · 103 findings: 2 medium, 19 low, 82 neutral facts</p>
+          <p class="ex-count">111 files read · 105 findings: 2 medium, 19 low, 84 neutral facts</p>
         </div>
-        <div class="ex-links"><a class="btn" href="examples/msi.pdf" target="_blank" rel="noopener">Open the PDF report</a><span class="dim">PDF · 11 pages · 311.9 KB</span></div>
+        <div class="ex-links"><a class="btn" href="examples/msi.pdf" target="_blank" rel="noopener">Open the PDF report</a><span class="dim">PDF · 13 pages · 336.3 KB</span></div>
       </article>
       <article class="ex c-sky">
         <div class="tags"><span class="tag sec">Linux program · tar.gz</span></div>
@@ -264,7 +274,7 @@ footer { padding: 34px 0 50px; color: var(--soft); font-size: 15px; border-top: 
           </ul>
           <p class="ex-count">15 files read · 16 findings: 16 neutral facts</p>
         </div>
-        <div class="ex-links"><a class="btn" href="examples/linux.pdf" target="_blank" rel="noopener">Open the PDF report</a><span class="dim">PDF · 5 pages · 146.2 KB</span></div>
+        <div class="ex-links"><a class="btn" href="examples/linux.pdf" target="_blank" rel="noopener">Open the PDF report</a><span class="dim">PDF · 6 pages · 157.6 KB</span></div>
       </article>
       <!-- examples:end -->
     </div>
@@ -318,23 +328,24 @@ footer { padding: 34px 0 50px; color: var(--soft); font-size: 15px; border-top: 
     </div>
   </section>
 
-  <section>
+  <section id="formats">
     <h2>What it reads</h2>
-    <p class="sub">Containers are opened layer by layer, so an app inside a disk image inside a zip is still found.</p>
+    <p class="sub">Built-in readers work offline. They open containers layer by layer, so an app inside a disk image inside a zip can still be found. <a href="https://github.com/atomsprout/analyze-anything/blob/main/docs/FORMATS.md">Browse the supported formats</a></p>
     <table>
       <tr><th>Apple</th><td>.app, IPA, DMG, pkg · code signatures and certificate chains, entitlements, provisioning profiles, privacy manifests, FairPlay encryption</td></tr>
       <tr><th>Android</th><td>APK, AAB, XAPK / APKS · manifest, resources, signature schemes v1–v3.1, DEX, SDKs and packers</td></tr>
       <tr><th>Windows</th><td>PE, MSI, NSIS, Inno Setup, CAB, MSIX, Electron, .NET · Authenticode, installed program folders</td></tr>
-      <tr><th>Anything</th><td>Mach-O, ELF and PE hardening · zip, tar, 7z and more, nested · URLs, likely credentials, entropy, duplicate files</td></tr>
+      <tr><th>Linux</th><td>ELF, deb, RPM, Arch packages, AppImage, snap, Flatpak and OCI images</td></tr>
+      <tr><th>Archives</th><td>ZIP, tar, 7z and compressed streams · URLs, likely credentials, entropy, duplicate files</td></tr>
     </table>
   </section>
 
   <section>
-    <h2>Two ways to use it</h2>
-    <p class="sub">The same engine underneath: one input gives the same report in both.</p>
+    <h2>Choose how to use it</h2>
+    <p class="sub">The CLI and desktop app use the same engine and produce the same offline report.</p>
     <div class="grid">
-      <div class="card c-sun"><div class="dot">&gt;_</div><h3>Command line</h3><p>For scripts and CI. Compare two versions with <code>diff</code>, fail a build with <code>--fail-on high</code>.</p></div>
-      <div class="card c-coral"><div class="dot">▣</div><h3>Desktop app</h3><p>For macOS. Drop a file, read the report, click evidence to see its bytes, keep a history.</p></div>
+      <div class="card c-sun"><div class="dot">&gt;_</div><h3>Command line</h3><p>For Apple silicon Macs, Windows x64 and Linux x64 or ARM64. Pass a file path, compare two versions with <code>diff</code>, or use it in CI.</p></div>
+      <div class="card c-coral"><div class="dot">▣</div><h3>Desktop app</h3><p>For Apple silicon Macs and Windows x64. Drop a file, read the report, click evidence to see its bytes, and keep a history.</p></div>
       <div class="card c-sky"><div class="dot">◎</div><h3>For AI agents</h3><p>A read-only MCP server lets an agent look things up in a report.</p></div>
     </div>
   </section>
@@ -355,7 +366,7 @@ footer { padding: 34px 0 50px; color: var(--soft); font-size: 15px; border-top: 
 
   <section id="install">
     <h2>Install</h2>
-    <p class="sub">Released for Macs with Apple silicon. On other systems, build the command line from source.</p>
+    <p class="sub">Get the signed CLI or desktop app for Apple silicon Macs. Windows x64 has a CLI ZIP, a portable desktop app and an offline installer. Linux has CLI archives for x64 and ARM64.</p>
     <div class="install">
 <pre><span class="c"># the command line</span>
 <span class="p">$</span> brew install atomsprout/tap/analyze-anything
@@ -370,7 +381,7 @@ footer { padding: 34px 0 50px; color: var(--soft); font-size: 15px; border-top: 
 <span class="p">$</span> cd analyze-anything &amp;&amp; cargo build --release</pre>
     </div>
     <div class="cta">
-      <a class="btn" href="https://github.com/atomsprout/analyze-anything" target="_blank" rel="noopener">View on GitHub</a>
+      <a class="btn" href="https://github.com/atomsprout/analyze-anything/releases/latest">Download the latest release</a>
       <a class="btn alt" href="https://github.com/atomsprout/analyze-anything/blob/main/docs/USAGE.md" target="_blank" rel="noopener">Read the guide</a>
     </div>
   </section>
