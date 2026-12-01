@@ -23,6 +23,10 @@
     "allow-ai-status",
     "allow-ai-get",
     "allow-ai-interpret",
+    "allow-discovery-settings",
+    "allow-discovery-configure",
+    "allow-discovery-plan",
+    "allow-discovery-run",
     "allow-selftest-plan",
     "allow-selftest-menu",
     "allow-selftest-finish"
