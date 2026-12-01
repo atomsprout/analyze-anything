@@ -45,7 +45,10 @@ impl Worker {
         std::fs::create_dir_all(scratch_root).map_err(WorkerError::Scratch)?;
         crate::scratch::sweep(scratch_root);
         let scratch = unique_folder(scratch_root).map_err(WorkerError::Scratch)?;
-        let ownership = crate::scratch::hold(&scratch).map_err(WorkerError::Scratch)?;
+        let ownership = crate::scratch::establish(&scratch).map_err(|error| {
+            let _ = std::fs::remove_dir_all(&scratch);
+            WorkerError::Scratch(error)
+        })?;
         let mut command = Command::new(program);
         command
             .args(arguments)
