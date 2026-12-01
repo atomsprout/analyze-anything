@@ -9,6 +9,7 @@ interface Mock {
   aiReady: boolean;
   aiFailWith: string | null;
   aiCite: string | null;
+  unknownExtensions: string[];
   calls: string[];
   offer(path: string): void;
   drag(over: boolean): void;
@@ -16,6 +17,39 @@ interface Mock {
 }
 
 const mock = <T>(page: Page, use: (mock: Mock) => T) => page.evaluate(`(${use.toString()})(window.__mock)`) as Promise<T>;
+
+test("unknown formats can be analyzed offline, then looked up after guided setup", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("AI settings (optional)", { exact: true })).toBeVisible();
+  await mock(page, (m) => { m.unknownExtensions = ["mo"]; m.offer("/catalog.mo"); });
+  await page.getByRole("button", { name: "Explore unknown formats" }).click();
+  await expect(page.getByText("Set up an API key to look up these extensions.")).toBeVisible();
+  expect(await mock(page, (m) => m.calls.filter((call) => call.startsWith("discoveryRun")))).toHaveLength(0);
+  const panel = page.getByRole("complementary", { name: "Explore unknown formats" });
+  await panel.getByText("AI settings (optional)", { exact: true }).click();
+  const key = panel.getByLabel("API key", { exact: true });
+  await expect(key).toHaveAttribute("type", "password");
+  await key.fill("mock-discovery-key");
+  await panel.getByRole("checkbox").uncheck();
+  await panel.getByRole("button", { name: "Save settings" }).click();
+  await expect(panel.getByText("Lookup shares these extensions with DeepSeek: .mo.")).toBeVisible();
+  await panel.getByRole("button", { name: "Look up formats" }).click();
+  await expect(panel.getByText("GNU gettext catalog", { exact: true })).toBeVisible();
+  await expect(panel.getByText("Offset 8 · 223", { exact: false })).toBeVisible();
+  expect(await mock(page, (m) => m.calls.filter((call) => call.startsWith("discoveryRun")))).toHaveLength(1);
+});
+
+test("home enables automatic lookup for subsequent unknown formats", async ({ page }) => {
+  await page.goto("/");
+  await page.getByText("AI settings (optional)", { exact: true }).click();
+  await page.getByLabel("API key", { exact: true }).fill("mock-discovery-key");
+  await page.getByRole("checkbox", { name: "Automatically look up unknown formats and share only file extensions" }).check();
+  await page.getByRole("button", { name: "Save settings" }).click();
+  await expect(page.getByText("Using DeepSeek", { exact: true })).toBeVisible();
+  await mock(page, (m) => { m.unknownExtensions = ["mo"]; m.offer("/catalog.mo"); });
+  await expect(page.getByText("GNU gettext catalog", { exact: true })).toBeVisible();
+  expect(await mock(page, (m) => m.calls.filter((call) => call.startsWith("discoveryRun")))).toHaveLength(1);
+});
 
 async function openSample(page: Page) {
   await page.goto("/");
@@ -283,7 +317,7 @@ test("AI interpretation: nothing is asked until the user says so, and what is no
   await mock(page, (m) => {
     m.aiReady = false;
   });
-  const panel = page.locator(".ai-panel");
+  const panel = page.getByLabel("AI interpretation", { exact: true });
   await expect(panel).toBeHidden();
   await page.getByRole("button", { name: "AI interpretation" }).click();
   await expect(panel).toBeVisible();
@@ -313,7 +347,7 @@ test("AI interpretation: the statements are shown as the model's, and a cited fi
   await page.evaluate(`window.__mock.aiCite = ${JSON.stringify(id)}; window.__mock.stepDelay = 150;`);
 
   await mock(page, (m) => m.menu("ai"));
-  const panel = page.locator(".ai-panel");
+  const panel = page.getByLabel("AI interpretation", { exact: true });
   await expect(panel).toBeVisible();
   await expect(page.getByRole("button", { name: "AI interpretation" })).toHaveAttribute("aria-pressed", "true");
   await panel.getByRole("button", { name: "Interpret", exact: true }).click();

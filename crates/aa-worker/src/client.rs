@@ -45,7 +45,10 @@ impl Worker {
         std::fs::create_dir_all(scratch_root).map_err(WorkerError::Scratch)?;
         crate::scratch::sweep(scratch_root);
         let scratch = unique_folder(scratch_root).map_err(WorkerError::Scratch)?;
-        let ownership = crate::scratch::hold(&scratch).map_err(WorkerError::Scratch)?;
+        let ownership = crate::scratch::establish(&scratch).map_err(|error| {
+            let _ = std::fs::remove_dir_all(&scratch);
+            WorkerError::Scratch(error)
+        })?;
         let mut command = Command::new(program);
         command
             .args(arguments)
@@ -111,7 +114,23 @@ impl Worker {
         limits: crate::protocol::LimitOverrides,
         windows_source_roots: Vec<aa_engine::WindowsSourceRoot>,
     ) -> Result<(), WorkerError> {
-        let request = Request::Analyze { path: path.to_path_buf(), scratch: self.scratch.clone(), limits, windows_source_roots };
+        self.analyze_with_format_headers(path, limits, windows_source_roots, false)
+    }
+
+    pub fn analyze_with_format_headers(
+        &mut self,
+        path: &Path,
+        limits: crate::protocol::LimitOverrides,
+        windows_source_roots: Vec<aa_engine::WindowsSourceRoot>,
+        retain_format_headers: bool,
+    ) -> Result<(), WorkerError> {
+        let request = Request::Analyze {
+            path: path.to_path_buf(),
+            scratch: self.scratch.clone(),
+            limits,
+            windows_source_roots,
+            retain_format_headers,
+        };
         self.send(&request)
     }
 

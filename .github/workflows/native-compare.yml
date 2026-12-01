@@ -1,6 +1,6 @@
 name: Native comparison
 
-# Checks results against the tools that ship with macOS and Windows. Started by hand: it
+# Checks results against the Windows and Linux reference tools. Started by hand: it
 # downloads a sample and takes a while, so it is not part of every push.
 on:
   workflow_dispatch:
@@ -15,16 +15,6 @@ permissions:
   contents: read
 
 jobs:
-  macos:
-    if: inputs.platform != 'linux'
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: rustup show
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo build --release -p aa-cli --no-default-features
-      - run: python3 tools/native-compare/macos.py target/release/analyze-anything
-
   windows:
     if: inputs.platform != 'linux'
     runs-on: windows-latest

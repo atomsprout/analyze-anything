@@ -15,7 +15,7 @@ use tauri::{AppHandle, DragDropEvent, Emitter, Manager, RunEvent, State, WindowE
 use tauri_plugin_dialog::DialogExt;
 
 use crate::state::{AppState, lock};
-use crate::{WORKER_FLAG, ai, menu, report_page, selftest};
+use crate::{WORKER_FLAG, ai, discovery, menu, report_page, selftest};
 
 /// Largest piece of a file the page may ask for at once.
 const MAX_READ: u64 = 256 * 1024;
@@ -93,10 +93,11 @@ fn start_analysis(
     let previous = lock(&state.run).take();
     drop(previous);
     *lock(&state.live) = None;
+    *lock(&state.format_headers) = None;
     let generation = state.generation.fetch_add(1, Ordering::SeqCst) + 1;
 
     let (handle, source) = (app.clone(), input.clone());
-    let started = Run::start_with_source_roots(&state.program, &input, LimitOverrides::default(), roots, move |update| {
+    let started = Run::start_with_format_headers(&state.program, &input, LimitOverrides::default(), roots, true, move |update| {
         let state = handle.state::<AppState>();
         if state.generation.load(Ordering::SeqCst) != generation {
             return;
@@ -104,10 +105,11 @@ fn start_analysis(
         // A window that is gone cannot be told anything; nothing to do about a failed emit.
         let _ = match update {
             Update::Progress(step) => handle.emit("run-progress", step),
-            Update::Done(report) => match state.history.add(&report, Some(&source), SystemTime::now()) {
+            Update::Done { report, format_headers } => match state.history.add(&report, Some(&source), SystemTime::now()) {
                 Ok(entry) => {
                     state.remember(&entry.id, Arc::new(*report));
                     *lock(&state.live) = Some(entry.id.clone());
+                    *lock(&state.format_headers) = Some((entry.id.clone(), Arc::new(format_headers)));
                     handle.emit("run-done", entry)
                 }
                 Err(error) => handle.emit("run-failed", format!("the report could not be kept: {error}")),
@@ -154,6 +156,7 @@ fn close_if_live(state: &AppState, id: Option<&str>) {
     let mut live = lock(&state.live);
     if live.is_some() && id.is_none_or(|id| live.as_deref() == Some(id)) {
         *live = None;
+        *lock(&state.format_headers) = None;
         let run = lock(&state.run).take();
         drop(live);
         drop(run);
@@ -168,6 +171,7 @@ struct Opened {
     /// True when the input is still where it was, so it can be analyzed again.
     source_present: bool,
     windows_source_roots: Vec<aa_app::run::WindowsSourceRoot>,
+    unknown_formats: bool,
 }
 
 /// Loads the kept report `id` for display. The page then shows `report://localhost/<id>`.
@@ -196,7 +200,8 @@ fn open_report(state: State<'_, AppState>, id: String) -> CommandResult<Opened> 
         }
         present
     });
-    Ok(Opened { entry, live, source_present, windows_source_roots: roots })
+    let unknown_formats = report.findings.iter().any(|finding| finding.rule == aa_core::UNRECOGNIZED_FORMAT_RULE);
+    Ok(Opened { entry, live, source_present, windows_source_roots: roots, unknown_formats })
 }
 
 #[derive(Serialize)]
@@ -296,6 +301,7 @@ async fn export_folder(app: AppHandle, state: State<'_, AppState>, id: String, l
     export::write_folder(&report, &folder, &kinds, language(&lang), &[])?;
     // An AI interpretation the user had made of this report, in this language, goes along.
     export::add_files(&folder, &ai::export_files(&state.ai_folder, &id, language(&lang)))?;
+    export::add_files(&folder, &discovery::export_files(&state.ai_folder, &id)?)?;
     Ok(Some(folder.to_string_lossy().into_owned()))
 }
 
@@ -424,6 +430,10 @@ pub fn run(initial: Option<PathBuf>) {
             ai::ai_status,
             ai::ai_get,
             ai::ai_interpret,
+            discovery::discovery_settings,
+            discovery::discovery_configure,
+            discovery::discovery_plan,
+            discovery::discovery_run,
             selftest::selftest_plan,
             selftest::selftest_menu,
             selftest::selftest_finish,

@@ -91,7 +91,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use aa_core::plugin::{Analyzer, Output, Rule, Tree, Unpacker};
-use aa_core::{Confidence, Evidence, Input, InputKind, Limitation, Report, RuleText, SCHEMA_VERSION, Section, Severity, Tool};
+use aa_core::{
+    Confidence, Evidence, FILE_EXTENSION_FIELD, FORMAT_STRUCTURE_UNAVAILABLE, Input, InputKind, Limitation, Report, RuleText,
+    SCHEMA_VERSION, Section, Severity, Tool, UNRECOGNIZED_FORMAT_RULE,
+};
 
 /// Bounds that keep a hostile or huge input from exhausting the machine.
 #[derive(Debug, Clone)]
@@ -263,7 +266,7 @@ pub fn analyze(input: &Path, options: &Options, sink: &mut dyn ProgressSink) -> 
 
 /// Like [`analyze`], with a chosen set of formats.
 pub fn analyze_with(registry: &Registry, input: &Path, options: &Options, sink: &mut dyn ProgressSink) -> Result<Report, EngineError> {
-    let (built, name, kind) = build(registry, input, options, sink)?;
+    let (built, name, kind) = build(registry, input, options, false, sink)?;
     Ok(run(registry, built, name, kind, options, sink))
 }
 
@@ -272,6 +275,7 @@ fn build(
     registry: &Registry,
     input: &Path,
     options: &Options,
+    retain_format_headers: bool,
     sink: &mut dyn ProgressSink,
 ) -> Result<(tree::Built, String, InputKind), EngineError> {
     let unreadable = |source| EngineError::InputUnreadable { path: input.to_path_buf(), source };
@@ -291,7 +295,7 @@ fn build(
             resolved.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "/".into())
         }
     };
-    let built = tree::build(tree::Roots::Disk { input, kind, name: &name }, options, &registry.unpackers, sink);
+    let built = tree::build(tree::Roots::Disk { input, kind, name: &name }, options, &registry.unpackers, retain_format_headers, sink);
     Ok((built, name, kind))
 }
 
@@ -300,7 +304,11 @@ fn build(
 pub struct Session {
     report: Report,
     reader: Reader,
+    format_headers: FormatHeaders,
 }
+
+/// Bounded snapshots of headers as measured during analysis, keyed by logical artifact path.
+pub type FormatHeaders = BTreeMap<String, Vec<u8>>;
 
 /// Most bytes one [`Session::read`] returns.
 pub const MAX_READ: u64 = 4 * 1024 * 1024;
@@ -313,6 +321,10 @@ impl Session {
     /// Ends the session, keeping only the report.
     pub fn into_report(self) -> Report {
         self.report
+    }
+
+    pub fn take_format_headers(&mut self) -> FormatHeaders {
+        std::mem::take(&mut self.format_headers)
     }
 
     /// Up to `length` bytes of the artifact at `path`, starting at `offset`. Fewer are returned
@@ -328,9 +340,25 @@ impl Session {
 
 /// Like [`analyze_with`], keeping the artifact tree readable afterwards.
 pub fn analyze_session(registry: &Registry, input: &Path, options: &Options, sink: &mut dyn ProgressSink) -> Result<Session, EngineError> {
-    let (built, name, kind) = build(registry, input, options, sink)?;
+    analyze_session_with_format_headers(registry, input, options, false, sink)
+}
+
+/// Optionally retain up to 256 headers of unclassified artifacts, including unpacked entries.
+/// The same saved bytes are used for the report's digest, so checks need not reopen the inputs.
+pub fn analyze_session_with_format_headers(
+    registry: &Registry,
+    input: &Path,
+    options: &Options,
+    retain_format_headers: bool,
+    sink: &mut dyn ProgressSink,
+) -> Result<Session, EngineError> {
+    let (mut built, name, kind) = build(registry, input, options, retain_format_headers, sink)?;
+    let mut format_headers = std::mem::take(&mut built.format_headers);
     let (report, reader) = run_keeping(registry, built, name, kind, options, sink);
-    Ok(Session { report, reader })
+    format_headers.retain(|path, _| {
+        report.artifacts.binary_search_by(|artifact| artifact.path.cmp(path)).is_ok_and(|index| unknown_binary(&report.artifacts[index]))
+    });
+    Ok(Session { report, reader, format_headers })
 }
 
 /// Removes the folders that earlier runs left in `root` (the system's temporary folder when
@@ -384,7 +412,7 @@ fn cleanup_indirect(metadata: &std::fs::Metadata) -> bool {
 pub fn analyze_bytes(registry: &Registry, name: &str, bytes: Vec<u8>, options: &Options, sink: &mut dyn ProgressSink) -> Report {
     // A name with separators would put the file in a folder of the tree; keep the last part.
     let name = name.rsplit(['/', '\\']).next().filter(|n| !n.is_empty()).unwrap_or("input").to_string();
-    let built = tree::build(tree::Roots::Memory { name: &name, bytes: Arc::new(bytes) }, options, &registry.unpackers, sink);
+    let built = tree::build(tree::Roots::Memory { name: &name, bytes: Arc::new(bytes) }, options, &registry.unpackers, false, sink);
     run(registry, built, name, InputKind::File, options, sink)
 }
 
@@ -450,6 +478,22 @@ fn run_keeping(
     if cancelled() && !limitations.iter().any(|l| l.code == "cancelled") {
         limitations.push(Limitation::new("cancelled", None, None));
         coverage.truncated = true;
+    }
+
+    for artifact in &tree.artifacts {
+        if unknown_binary(artifact) {
+            let mut finding =
+                aa_core::Finding::new(Section::Structure, "format", UNRECOGNIZED_FORMAT_RULE, Confidence::Derived, Severity::Info)
+                    .evidence(Evidence::whole(artifact, artifact.mime()));
+            if let Some((stem, extension)) = artifact.name().rsplit_once('.')
+                && !stem.is_empty()
+                && !extension.is_empty()
+            {
+                finding = finding.evidence(Evidence::field(artifact, FILE_EXTENSION_FIELD, extension.to_ascii_lowercase()));
+            }
+            findings.push(finding.seal());
+            limitations.push(Limitation::new(FORMAT_STRUCTURE_UNAVAILABLE, Some(&artifact.path), None));
+        }
     }
 
     // The one statement about the findings as a set. It counts; it does not judge the input.
@@ -532,6 +576,10 @@ fn run_keeping(
     (report, reader)
 }
 
+fn unknown_binary(artifact: &aa_core::Artifact) -> bool {
+    artifact.kind.is_none() && artifact.mime() == scan::UNKNOWN_MIME
+}
+
 /// Runs one analyzer call, turning a panic into a limitation instead of a crash.
 pub(crate) fn guarded(analyzer: &dyn Analyzer, artifact: Option<&str>, out: &mut Output, call: impl FnOnce(&mut Output)) {
     let mut scratch = Output::default();
@@ -581,6 +629,20 @@ const ENGINE_RULES: &[Rule] = &[
         title_zh: "Windows 源根目录设置已拒绝",
         text_en: "The caller's logical INF/distribution-root assignments exceed the supported profile or conflict. No source-root mapping was enabled, and invalid host paths are not retained in this report.",
         text_zh: "调用方的逻辑 INF 与分发根目录关联超出支持范围或存在冲突。没有启用源根目录映射；报告不保留无效的主机路径。",
+    },
+    Rule {
+        id: UNRECOGNIZED_FORMAT_RULE,
+        title_zh: "格式未识别",
+        title_en: "Unrecognized format",
+        text_zh: "内置识别器未能确定此二进制文件的格式。文件名后缀可用于查找格式资料。",
+        text_en: "The built-in recognizers could not identify this binary format. A filename extension can be a clue for researching it.",
+    },
+    Rule {
+        id: FORMAT_STRUCTURE_UNAVAILABLE,
+        title_zh: "无法解析格式结构",
+        title_en: "Format structure unavailable",
+        text_zh: "此文件仍可进行通用内容检查，但基础报告未能解析其格式结构。",
+        text_en: "Generic content checks apply, but the base report could not parse this file's format structure.",
     },
     Rule {
         id: "overview.attention",

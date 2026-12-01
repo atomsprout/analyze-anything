@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify this repository's eleven GitHub release assets without publishing anything.
+"""Verify this repository's GitHub release assets without publishing anything.
 
 Full verification runs only the Windows x64 CLI from the verified CLI ZIP. It never
 runs a desktop program, installer or supplied analysis input. Python 3.11+ and an
@@ -7,6 +7,11 @@ authenticated gh are required; full CLI verification also requires Windows x64.
 
     python tools/release/verify-published.py v0.2.3 --version 0.2.3 --count 30
     python tools/release/verify-published.py v0.2.3 --version 0.2.3 --count 30 --check-workflow
+
+Use --layout linux-windows for a draft assembled by CI or --layout signed-macos
+once the signed macOS artifacts have been attached. The signed macOS artifacts
+are checked against their manifest here. Signing and notarization are checked
+separately with Apple's tools on macOS.
 
 Historical releases without `formats --json` can exercise download, hashes and
 archive checks without executing a program. This explicitly incomplete mode has
@@ -40,8 +45,7 @@ import zipfile
 
 
 REPOSITORY = Path(__file__).resolve().parents[2]
-# .github/workflows/release.yml's four CLI targets, plus windows.ps1's two
-# desktop packages and their shared manifest. Signed macOS packages are separate.
+# Historical releases included an unsigned macOS CLI from GitHub Actions.
 TARGETS = {
     "aarch64-apple-darwin": "tar.gz",
     "aarch64-unknown-linux-gnu": "tar.gz",
@@ -90,15 +94,21 @@ def sha_file(path):
     return digest.hexdigest()
 
 
-def expected_assets(tag, version):
-    archives = {f"analyze-anything-{tag}-{target}.{suffix}" for target, suffix in TARGETS.items()}
+def expected_assets(tag, version, layout="historical"):
+    archives = {f"analyze-anything-{tag}-{target}.{suffix}" for target, suffix in TARGETS.items()
+                if layout == "historical" or target != "aarch64-apple-darwin"}
     desktop = {
         f"analyze-anything-desktop-{version}-windows-x64-portable.zip",
         f"analyze-anything-desktop-{version}-windows-x64-offline-setup.exe",
     }
     names = archives | {name + ".sha256" for name in archives} | desktop | {"SHA256SUMS"}
-    require(len(names) == 11, "release asset contract must contain exactly eleven names")
+    if layout == "signed-macos":
+        names.update(signed_mac_assets(version) | {"SHA256SUMS-macos"})
     return names, archives, desktop
+
+
+def signed_mac_assets(version):
+    return {f"analyze-anything-{version}-aarch64-apple-darwin.tar.gz", f"Analyze-Anything-{version}-arm64.dmg"}
 
 
 def release_metadata(repo, tag):
@@ -134,7 +144,7 @@ def source_commit(repo, release):
 def metadata_assets(release, expected):
     assets = release.get("assets", [])
     names = [asset.get("name") for asset in assets]
-    require(len(names) == 11 and set(names) == expected and len(set(names)) == len(names),
+    require(len(names) == len(expected) and set(names) == expected,
             f"release assets differ: missing={sorted(expected - set(names))}, extra={sorted(set(names) - expected)}")
     total = 0
     for asset in assets:
@@ -208,11 +218,13 @@ def checksum_entries(path, expected):
     return values
 
 
-def check_checksums(directory, archives, desktop, assets):
+def check_checksums(directory, archives, desktop, assets, signed_mac=None):
     sums = {}
     for name in sorted(archives):
         sums[name + ".sha256"] = checksum_entries(directory / (name + ".sha256"), {name})
     sums["SHA256SUMS"] = checksum_entries(directory / "SHA256SUMS", desktop)
+    if signed_mac:
+        sums["SHA256SUMS-macos"] = checksum_entries(directory / "SHA256SUMS-macos", signed_mac)
     hashes = {asset["name"]: asset["sha256"] for asset in assets}
     for manifest, entries in sums.items():
         for name, expected in entries.items():
@@ -414,7 +426,7 @@ def check_workflow(program, source, version, catalogue, output):
 
 
 def verify(args, output, record):
-    expected, archives, desktop = expected_assets(args.tag, args.version)
+    expected, archives, desktop = expected_assets(args.tag, args.version, args.layout)
     record["expected_assets"] = sorted(expected)
     record["gh_version"] = run(["gh", "--version"]).decode("utf-8").splitlines()[0]
     release = release_metadata(args.repo, args.tag)
@@ -428,7 +440,8 @@ def verify(args, output, record):
     directory = path_under_out(args.assets_dir, must_exist=True) if args.assets_dir else output / "assets"
     record["retrieval"] = download(args.repo, args.tag, assets, directory)
     record["assets"] = check_asset_bytes(directory, assets)
-    record["checksums"] = check_checksums(directory, archives, desktop, record["assets"])
+    signed_mac = signed_mac_assets(args.version) if args.layout == "signed-macos" else None
+    record["checksums"] = check_checksums(directory, archives, desktop, record["assets"], signed_mac)
     record["archives"] = {}
     for name in sorted(archives | {name for name in desktop if name.endswith(".zip")}):
         record["archives"][name] = check_zip(directory / name) if name.endswith(".zip") else check_tar_gzip(directory / name)
@@ -455,6 +468,8 @@ def main():
     parser.add_argument("--count", required=True, type=int, help="expected implemented primary + compression family count")
     parser.add_argument("--repo", default="atomsprout/analyze-anything")
     parser.add_argument("--source", help="optional exact expected release source commit SHA")
+    parser.add_argument("--layout", choices=("historical", "linux-windows", "signed-macos"), default="historical",
+                        help="expected asset layout for the release")
     parser.add_argument("--out", type=Path, help="new output directory under this checkout's out/")
     parser.add_argument("--assets-dir", type=Path, help="reuse/download asset files in an existing directory under out/")
     parser.add_argument("--archives-only", action="store_true", help="incomplete dry validation; do not execute a CLI or verify its format count")
@@ -472,7 +487,7 @@ def main():
         base = REPOSITORY / "out/verify-published"
         base.mkdir(parents=True, exist_ok=True)
         output = Path(tempfile.mkdtemp(prefix=args.tag + "-", dir=path_under_out(base)))
-    record = {"schema_version": 1, "repository": args.repo, "expected_version": args.version,
+    record = {"schema_version": 1, "repository": args.repo, "expected_version": args.version, "asset_layout": args.layout,
               "expected_format_count": args.count, "mode": "archives-only" if args.archives_only else "full",
               "full_verified": False, "status": "failed", "verifier_sha256": sha_file(Path(__file__)),
               "execution_scope": "Only the release Windows CLI; installers and analyzed samples are never executed.",

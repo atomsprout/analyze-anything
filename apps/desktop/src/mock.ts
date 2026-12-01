@@ -5,7 +5,7 @@
 // from tests/fixtures, and makes up bytes for the hex view. `window.__mock` lets a test drive
 // what the real app would: dropping a file, choosing a menu item, the dialogs' answers.
 
-import type { Backend, Chunk, Diff, Entry, Handlers, Interpretation, Lang, Step, WindowsSourceRoot } from "./types";
+import type { Backend, Chunk, Diff, DiscoveryResult, DiscoverySettings, Entry, Handlers, Interpretation, Lang, Step, WindowsSourceRoot } from "./types";
 
 export interface MockControl {
   /** What the next "open" or "save" dialog answers; `null` is the user cancelling. */
@@ -20,6 +20,7 @@ export interface MockControl {
   aiFailWith: string | null;
   /** The finding the sample interpretation cites, when a test wants a real one of the report. */
   aiCite: string | null;
+  unknownExtensions: string[];
   /** Every call made, in order, as `name(arguments)`. */
   calls: string[];
   offer(path: string): void;
@@ -68,6 +69,8 @@ export function mockBackend(): Backend {
   let timers: number[] = [];
   const interpretations = new Map<string, Interpretation>();
   const sourceRoots = new Map<string, WindowsSourceRoot[]>();
+  const discoveries = new Map<string, DiscoveryResult>();
+  let discovery: DiscoverySettings = { provider: null, automatic: false };
   const control: MockControl = {
     dialogAnswer: "/Users/me/Downloads/Sample.dmg",
     stepDelay: 30,
@@ -75,6 +78,7 @@ export function mockBackend(): Backend {
     aiReady: true,
     aiFailWith: null,
     aiCite: null,
+    unknownExtensions: [],
     calls: [],
     offer: (path) => handlers?.offered(path),
     drag: (over) => handlers?.drag(over),
@@ -146,7 +150,7 @@ export function mockBackend(): Backend {
       called("openReport", id);
       const found = entries.find((e) => e.id === id);
       if (!found) throw new Error(`no report is kept under the name ${id}`);
-      return { entry: found, live: live === id, source_present: found.source !== null, windows_source_roots: sourceRoots.get(id) ?? [] };
+      return { entry: found, live: live === id, source_present: found.source !== null, windows_source_roots: sourceRoots.get(id) ?? [], unknown_formats: control.unknownExtensions.length > 0 };
     },
     async readBytes(id, path, offset, length): Promise<Chunk> {
       called("readBytes", id, path, offset, length);
@@ -180,6 +184,35 @@ export function mockBackend(): Backend {
     },
     async aiGet(id, lang) {
       return interpretations.get(`${id}:${lang}`) ?? null;
+    },
+    async discoverySettings() {
+      return discovery;
+    },
+    async discoveryConfigure(provider, key, automatic) {
+      called("discoveryConfigure", provider, automatic);
+      if (!key && provider !== discovery.provider) throw new Error("Enter an API key.");
+      discovery = { provider, automatic };
+      return discovery;
+    },
+    async discoveryPlan(id) {
+      return { settings: discovery, live: live === id, extensions: control.unknownExtensions, saved: discoveries.get(id) ?? null };
+    },
+    async discoveryRun(id) {
+      called("discoveryRun", id);
+      const sample: DiscoveryResult = {
+        research: { searches: control.unknownExtensions.map((extension) => ({ extension, status: "candidates" })), skipped_extensions: 0 },
+        check: { artifacts: [{
+          artifact: "catalog.mo",
+          status: "candidate_match",
+          attempts: [{
+            format: "GNU gettext catalog",
+            source: { title: "GNU gettext manual", url: "https://www.gnu.org/software/gettext/manual/html_node/MO-Files.html" },
+            check: { status: "matched", observations: [{ field: "message_count", evidence: { location: { bytes: { offset: 8, length: 4 } }, value: 223 } }] },
+          }],
+        }] },
+      };
+      discoveries.set(id, sample);
+      return sample;
     },
     async aiInterpret(id, lang) {
       called("aiInterpret", id, lang);

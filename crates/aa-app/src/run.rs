@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 
 use aa_core::Report;
 use aa_engine::Event;
-pub use aa_engine::{WindowsSourceRoot, validate_windows_source_roots};
+pub use aa_engine::{FormatHeaders, WindowsSourceRoot, validate_windows_source_roots};
 use aa_worker::protocol::{LimitOverrides, Request, Response};
 use aa_worker::{Worker, WorkerError};
 
@@ -39,7 +39,10 @@ pub struct Program {
 pub enum Update {
     Progress(Event),
     /// The analysis finished. The run stays readable until it is dropped.
-    Done(Box<Report>),
+    Done {
+        report: Box<Report>,
+        format_headers: FormatHeaders,
+    },
     /// The analysis could not be done, or the worker died. The text says which.
     Failed(String),
     /// The run was cancelled and has ended.
@@ -83,10 +86,22 @@ impl Run {
         roots: Vec<WindowsSourceRoot>,
         on_update: impl FnMut(Update) + Send + 'static,
     ) -> Result<Run, WorkerError> {
+        Self::start_with_format_headers(program, input, limits, roots, false, on_update)
+    }
+
+    /// Starts a run that can also retain the original header evidence for a format lookup.
+    pub fn start_with_format_headers(
+        program: &Program,
+        input: &Path,
+        limits: LimitOverrides,
+        roots: Vec<WindowsSourceRoot>,
+        retain_format_headers: bool,
+        on_update: impl FnMut(Update) + Send + 'static,
+    ) -> Result<Run, WorkerError> {
         aa_engine::validate_scratch_root(input, &program.scratch_root).map_err(WorkerError::Scratch)?;
         let arguments: Vec<&str> = program.arguments.iter().map(String::as_str).collect();
         let mut worker = Worker::start(&program.path, &arguments, &program.scratch_root)?;
-        match worker.analyze_with_source_roots(input, limits, roots) {
+        match worker.analyze_with_format_headers(input, limits, roots, retain_format_headers) {
             // A worker that ended before it could be asked: the run's thread finds out how it
             // ended and says so, as it does for one that dies later.
             Ok(()) | Err(WorkerError::Gone(_)) => {}
@@ -163,9 +178,10 @@ fn drive(mut worker: Worker, inbox: Receiver<Command>, mut on_update: impl FnMut
                 on_update(Update::Cancelled);
                 return wait_for_drop(inbox);
             }
-            Ok(Response::Report { report }) => {
+            Ok(Response::Report { report, format_headers }) => {
                 finished = true;
-                on_update(Update::Done(report));
+                let format_headers = format_headers.into_iter().filter_map(|(path, data)| Some((path, decode_hex(&data)?))).collect();
+                on_update(Update::Done { report, format_headers });
             }
             Ok(Response::Error { id: None, message }) => {
                 on_update(if cancelled_at.is_some() { Update::Cancelled } else { Update::Failed(message) });

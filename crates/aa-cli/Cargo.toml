@@ -15,7 +15,7 @@ default = ["pdf", "ai"]
 pdf = ["aa-app/pdf"]
 # `analyze-anything interpret`: asks a language model to explain a report. The only part that uses the network;
 # leave it out and the program cannot connect to anything.
-ai = ["dep:aa-interpret"]
+ai = ["dep:aa-interpret", "dep:rpassword"]
 
 [dependencies]
 aa-core.workspace = true
@@ -24,16 +24,22 @@ aa-engine.workspace = true
 aa-app.workspace = true
 aa-report = { path = "../aa-report", default-features = false }
 aa-export.workspace = true
+aa-formats.workspace = true
 aa-interpret = { workspace = true, optional = true }
 aa-content.workspace = true
 aa-deep.workspace = true
 aa-worker.workspace = true
 ctrlc = { version = "3.5", features = ["termination"] }
+serde.workspace = true
 serde_json.workspace = true
 clap.workspace = true
+hex.workspace = true
+rpassword = { version = "7", optional = true }
 
 [dev-dependencies]
 tempfile.workspace = true
+zip.workspace = true
+
 
 [[bin]]
 name = "analyze-anything"

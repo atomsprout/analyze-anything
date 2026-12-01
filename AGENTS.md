@@ -27,6 +27,7 @@ A static analyzer for software artifacts, in Rust. It reads a file or folder and
 | `crates/aa-correlate` | Findings that need several files: the overview, structure, cross-references |
 | `crates/aa-report` | HTML, PDF, Markdown and plain text, and the words of both languages |
 | `crates/aa-export` | SARIF, CycloneDX, the manifest, the comparison of two reports |
+| `crates/aa-formats` | Bounded offline checks of file headers using explicit format profiles |
 | `crates/aa-deep` | The optional deep level: asks Ghidra or Hopper which functions use which APIs and addresses |
 | `crates/aa-interpret` | The optional AI reading: settings, engines, the read-only tool server |
 | `crates/aa-app`, `aa-worker` | What the command line and the desktop app share; the worker process |
@@ -59,7 +60,7 @@ The app in its real window, compared byte for byte with the command line (see [d
 python3 tools/desktop-check/check.py <app executable> <analyze-anything> <input 1> <input 2> [--slow <large file>]
 ```
 
-CI runs format, lint, tests and the no-AI build on Linux, macOS and Windows, plus the desktop build and a licence check. Wait for it before a release: it has caught things one system hides.
+Hosted CI runs on Linux and Windows, including the desktop build and a licence check. `tools/release/macos.sh` runs the macOS checks locally before building and signing. Wait for both the hosted jobs and the local macOS checks before a release.
 
 ## Rules of the code
 

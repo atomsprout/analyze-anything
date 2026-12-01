@@ -220,3 +220,14 @@ input[type="text"], input[type="search"] { font: inherit; color: var(--text); ba
 .backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 35%); display: grid; place-items: center; z-index: 50; }
 .dialog { width: min(420px, 90vw); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 20px; display: grid; gap: 16px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; }
+
+.format-settings { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.format-settings summary { cursor: pointer; font-weight: 600; }
+.format-setup-body { display: grid; gap: 8px; padding-top: 6px; }
+.format-setup-body p { margin: 0; }
+.format-setup { display: grid; gap: 8px; max-width: 420px; justify-items: start; }
+.format-setup label { display: grid; gap: 4px; width: 100%; }
+.format-setup label.format-auto { display: flex; align-items: center; gap: 8px; }
+.format-setup input:not([type="checkbox"]), .format-setup select { color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 6px; font: inherit; min-width: 0; }
+.format-match { display: grid; gap: 4px; overflow-wrap: anywhere; }
+.format-panel .ai-body > button { justify-self: start; }

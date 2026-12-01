@@ -17,6 +17,7 @@ pub mod config;
 pub mod delegate;
 pub mod mcp;
 pub mod provider;
+pub mod research;
 pub mod tools;
 
 use std::path::Path;

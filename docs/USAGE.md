@@ -126,6 +126,43 @@ Analyzing a kept report again retains its validated mappings. See
 
 `--ai` also has the AI you set up explain the report; see [AI.md](AI.md). It is off by default.
 
+## Unknown-format discovery
+
+```sh
+analyze-anything setup
+analyze-anything catalog.mo
+analyze-anything catalog.mo --offline
+analyze-anything other-catalog.mo --format-profile catalog.mo.report/format-profiles.json --offline
+```
+
+Without setup, opening or analyzing a file works offline. `setup` prompts privately for a
+DeepSeek key and enables automatic lookup for unknown formats in future runs. Press Enter to
+skip. In the desktop app, open **AI settings (optional)** on the home page. You can choose
+DeepSeek or Anthropic, turn automatic lookup off, and use **Explore unknown formats** in a report
+to start a lookup manually. The terminal equivalent for a single run is `--discover-format`
+with a configured provider. `--offline` skips optional lookup and interpretation for one run.
+The earlier `--no-ai` flag still works.
+
+Lookup searches for public specifications of nonempty binary files with no built-in
+identification. It shares only normalized filename extensions from findings in the finished
+report. An extension can reveal a proprietary format name. Filenames, paths, file contents and
+digests stay local. Anthropic requires web search for the account. Format lookup settings
+are independent of `--ai` interpretation.
+
+- `format-research.json` records search status, candidate profiles and cited source URLs.
+- `format-check.json` records the results of local byte checks. A candidate match is heuristic.
+  The measured values, locations and artifact digest let you inspect exactly what matched.
+  Unmatched, incomplete and ambiguous cases have their own status.
+- `format-profiles.json` saves profiles that matched an artifact without ambiguity. Replay
+  uses these rules on eligible headers, including files with no usable extension. The
+  `--format-profile` option is also available in builds with no AI feature.
+
+The normal report and its exit status retain the offline result. The search considers up to
+eight distinct extensions and runs for up to 45 seconds. DeepSeek makes one search request
+and one model request per extension. Anthropic makes one model request with at most two tool calls.
+The local checker works on up to 256 captured 8 KiB headers, including unpacked entries. See
+[limits and verification](LIMITATIONS.md#unknown-format-discovery).
+
 ## Other commands
 
 ```

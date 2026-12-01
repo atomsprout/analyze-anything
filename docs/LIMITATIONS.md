@@ -12,6 +12,24 @@ This lists what the tool itself cannot do or has not been verified to do. Specif
 - The AI interpretation checks only that the findings each statement cites exist in the report. It does not check that the model understood them, or that it drew no conclusion of its own from several of them. Each of its engines has produced a full answer for real at least once; [AI.md](AI.md) says exactly what was tried and with which model.
 - It gives no "safe / unsafe" verdict and no single score; it only lists findings and their severity.
 
+## Unknown-format discovery
+
+- Online lookup is a CLI option for the official DeepSeek API or Anthropic accounts with web search enabled.
+  The only input-derived query value is an ASCII alphanumeric filename extension up to
+  16 characters. The offline base report also records unknown binaries with no usable suffix.
+- Local profiles inspect fixed-position signatures and integer fields in the first 8 KiB.
+  Matching checks increase confidence in a candidate header. Byte locations and numeric
+  reads are evidence. Field names and the interpretation of the header come from the
+  candidate profile. The rest of the file and omitted variants remain outside that check.
+- The pinned Django 5.2.1 English (United Kingdom) GNU MO catalog exercised the offline
+  profile, including as a ZIP member. macOS `file` and GNU `msgunfmt` agreed on the little-endian
+  revision-zero catalog and its 223 messages. Deliberately changed and truncated copies
+  exercised signature rejection, structural rejection and incomplete-header reporting.
+- A live DeepSeek run on that catalog sourced the profile from the GNU gettext manual
+  and read the revision, 223-message count and table offsets locally. Replaying the
+  exported profile offline matched the same header and preserved the base report bytes.
+  The Anthropic request and citation path was tested with a stand-in.
+
 ## Published format breadth releases
 
 The current unsigned download release is [v0.2.6](https://github.com/atomsprout/analyze-anything/releases/tag/v0.2.6).

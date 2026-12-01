@@ -6,7 +6,7 @@ use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use aa_app::history::History;
-use aa_app::run::{Program, Run};
+use aa_app::run::{FormatHeaders, Program, Run};
 use aa_core::Report;
 
 /// Reports kept in memory at once. The one on screen and the two of a comparison fit.
@@ -25,6 +25,8 @@ pub struct AppState {
     pub generation: AtomicU64,
     /// The kept report that `run` belongs to, once it has finished.
     pub live: Mutex<Option<String>>,
+    /// Header snapshots from the most recent analysis, available until another run starts.
+    pub format_headers: Mutex<Option<(String, Arc<FormatHeaders>)>>,
     reports: Mutex<Vec<(String, Arc<Report>)>>,
     /// An input named when the app was started, until the page asks for it.
     pub initial: Mutex<Option<PathBuf>>,
@@ -36,6 +38,7 @@ pub struct AppState {
     pub ai_folder: PathBuf,
     /// True while an interpretation is being written; one at a time.
     pub interpreting: std::sync::atomic::AtomicBool,
+    pub discovering: std::sync::atomic::AtomicBool,
 }
 
 /// A lock that keeps working after a thread panicked while holding it.
@@ -58,12 +61,14 @@ impl AppState {
             run: Mutex::new(None),
             generation: AtomicU64::new(0),
             live: Mutex::new(None),
+            format_headers: Mutex::new(None),
             reports: Mutex::new(Vec::new()),
             initial: Mutex::new(None),
             selftest,
             english: std::sync::atomic::AtomicBool::new(true),
             ai_folder,
             interpreting: std::sync::atomic::AtomicBool::new(false),
+            discovering: std::sync::atomic::AtomicBool::new(false),
         };
         if let Some(path) = initial {
             state.allow(&path);

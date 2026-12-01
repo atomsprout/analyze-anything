@@ -1,5 +1,6 @@
 //! The messages between the app and a worker process. Each is one line of JSON.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use aa_core::Report;
@@ -24,6 +25,9 @@ pub enum Request {
         /// Caller-declared logical paths; never permission to read outside the input.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         windows_source_roots: Vec<aa_engine::WindowsSourceRoot>,
+        /// Keep bounded header observations for an explicitly requested local format check.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        retain_format_headers: bool,
     },
     /// Stop the analysis that is running. What was finished is still reported.
     Cancel,
@@ -66,7 +70,12 @@ pub enum Response {
     /// A step of the running analysis.
     Progress { step: Event },
     /// The analysis is done. Its artifacts stay readable until the worker ends.
-    Report { report: Box<Report> },
+    Report {
+        report: Box<Report>,
+        /// Header snapshots measured in the run, as hexadecimal, only when requested.
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        format_headers: BTreeMap<String, String>,
+    },
     /// The answer to `read_bytes`: the bytes as hexadecimal, and the artifact's full size.
     /// Fewer bytes than asked for means the artifact ends there.
     Bytes { id: u64, hex: String, size: u64 },

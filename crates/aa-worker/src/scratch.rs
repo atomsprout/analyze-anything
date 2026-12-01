@@ -5,6 +5,16 @@ use std::path::Path;
 
 const MARKER: &str = ".owner.lock";
 
+/// Publish the new worker's ownership only after acquiring the lock. Otherwise a concurrent
+/// sweep can mistake the gap between creating the marker and locking it for an abandoned worker.
+pub fn establish(folder: &Path) -> std::io::Result<File> {
+    let pending = folder.join(".owner.pending");
+    let marker = OpenOptions::new().read(true).write(true).create_new(true).open(&pending)?;
+    marker.try_lock_shared().map_err(std::io::Error::other)?;
+    std::fs::rename(pending, folder.join(MARKER))?;
+    Ok(marker)
+}
+
 pub fn hold(folder: &Path) -> std::io::Result<File> {
     let marker = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(folder.join(MARKER))?;
     marker.try_lock_shared().map_err(std::io::Error::other)?;
@@ -72,7 +82,7 @@ mod tests {
         let scratch = dir.path().join("worker-123-abc-0");
         std::fs::create_dir(&scratch).expect("scratch folder");
         std::fs::write(scratch.join("payload"), "temporary bytes").expect("scratch data");
-        let parent = hold(&scratch).expect("supervisor ownership");
+        let parent = establish(&scratch).expect("supervisor ownership");
         let child = hold(&scratch).expect("worker ownership");
         assert_eq!(sweep(dir.path()), 0);
         drop(parent);

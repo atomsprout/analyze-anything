@@ -12,6 +12,12 @@ analyze-anything interpret out/       # or interpret a report that already exist
 
 The interpretation is written next to the report as `ai.md` (to read) and `ai.json` (the same as data).
 
+The CLI also offers [unknown-format discovery](USAGE.md#unknown-format-discovery) with
+DeepSeek or the Anthropic API engine. It sends only eligible filename extensions from a finished report
+and uses sourced search results to propose bounded local header checks. It has its own
+opt-in flag, request budget and output files. DeepSeek discovery uses the official
+API with the `deepseek-flash` model. The configured chat model still applies to ordinary interpretation.
+
 ## Who does it
 
 A model does not get one question and give one answer. It is shown a brief of the report and then looks things up in it, round after round, until it is ready to answer. Who runs that conversation is your choice:
@@ -82,7 +88,7 @@ command = ["my-agent", "--prompt", "{prompt_file}", "--mcp", "{mcp_config}"]
 
 Other settings: `max_turns` (how many rounds of questions the model may ask before it must answer; default 12), `timeout_seconds` (default 600), and `model` for the `claude` and `codex` engines when you want them to use a particular one.
 
-**The API key.** Write it in the file as `api_key`, or keep it in an environment variable: `ANTHROPIC_API_KEY` for Anthropic, `OPENAI_API_KEY` for an OpenAI-compatible service, or the one you name with `api_key_env`. The variable wins over the file. The file is created readable by you alone, and the program warns when a file that holds a key can be read by others. The `ollama` engine never sends a key. With the `api` engine, a service at a `base_url` you gave, with no key anywhere, is asked without one; that suits other model servers of your own (LM Studio, vLLM and the like). A model, address and key written in the file belong to the service the file names: when `--engine` or `--provider` asks for another one, they are left out, so a key is never sent to a service it was not given for.
+**The API key.** Write it in the file as `api_key`, or keep it in an environment variable: `ANTHROPIC_API_KEY` for Anthropic, `DEEPSEEK_API_KEY` for the official DeepSeek endpoint, `OPENAI_API_KEY` for other OpenAI-compatible services, or the one you name with `api_key_env`. The variable wins over the file. The file is created readable by you alone, and the program warns when a file that holds a key can be read by others. The `ollama` engine never sends a key. With the `api` engine, a service at a `base_url` you gave, with no key anywhere, is asked without one; that suits other model servers of your own (LM Studio, vLLM and the like). A model, address and key written in the file belong to the service the file names: when `--engine` or `--provider` asks for another one, they are left out, so a key is never sent to a service it was not given for.
 
 Flags on `interpret` override the file for one run: `--engine`, `--provider`, `--model`, `--base-url`, `--api-key-env`, and `--lang zh` to have it written in Chinese.
 
@@ -92,7 +98,9 @@ The `command` engine starts your program in an empty folder. It receives the ins
 
 ## In the desktop app
 
-A report in the desktop app has an **AI interpretation** button (View ▸ AI Interpretation, ⌘I) that opens a panel beside the report. The settings are the same file as the command line's; the app has no settings of its own, and where nothing is set up the panel says so and shows the commands above. Before anything is asked, the panel says who would be asked and that findings of the report, never the analyzed files, are handed over; nothing happens until you press **Interpret**.
+The desktop home page has **AI settings (optional)** for unknown-format lookup. This uses the same settings as `analyze-anything setup` and can also be opened from a report with unknown formats. The settings let you choose a provider and enable automatic lookup. A manually started lookup shows the extension list and provider before sending the request. See [unknown-format discovery](USAGE.md#unknown-format-discovery).
+
+A report also has an **AI interpretation** button (View ▸ AI Interpretation, ⌘I) that opens a panel beside the report. Interpretation uses the independent configuration above. Before you press **Interpret**, the panel shows who would be asked and what parts of the report the service can read.
 
 The statements are shown as a model's, each followed by the findings it rests on; clicking one shows that finding in the report. The interpretation is kept with the report in the history, one per language, goes when the report is deleted, and is written as `ai.json` and `ai.md` into a folder exported afterwards.
 

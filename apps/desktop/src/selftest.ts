@@ -78,6 +78,15 @@ export async function runSelftest(app: App, report: () => ReportView | null): Pr
   await part("start", async () => {
     await waitFor("the home screen", () => one(".home"));
     check("home: shown with an empty history", entries().length === 0, `${entries().length} entries`);
+    const settings = one<HTMLDetailsElement>(".home .format-settings");
+    click("AI settings", settings?.querySelector("summary") ?? null);
+    const key = await waitFor("the optional API key field", () => {
+      const problem = settings?.querySelector('[role="alert"]')?.textContent;
+      if (problem) throw new Error(problem);
+      return one<HTMLInputElement>(".home .format-settings input[type=password]");
+    });
+    check("home: API key is optional and masked", !key.required && key.type === "password");
+    click("close AI settings", settings?.querySelector("summary") ?? null);
     // The page's own policy: a script written into the page must not run, nor may text be evaluated.
     const injected = document.createElement("script");
     injected.textContent = "window.__selftestInline = 1";

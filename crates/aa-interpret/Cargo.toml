@@ -13,10 +13,9 @@ workspace = true
 [dependencies]
 aa-core.workspace = true
 aa-query.workspace = true
+aa-formats.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+tempfile.workspace = true
 toml = { version = "0.9", default-features = false, features = ["parse", "serde", "display"] }
 ureq = { version = "3", default-features = false, features = ["rustls"] }
-
-[dev-dependencies]
-tempfile.workspace = true

@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use aa_core::plugin::{Analyzer, Output, Rule, Tree};
-use aa_core::{Artifact, InputKind, Report};
+use aa_core::{Artifact, FORMAT_STRUCTURE_UNAVAILABLE, InputKind, Limitation, Report, UNRECOGNIZED_FORMAT_RULE};
 use aa_engine::{Event, Limits, NoProgress, Options, ProgressSink, Registry, analyze, analyze_session, analyze_with, sweep_stale};
 
 fn run(path: &Path, options: &Options) -> Report {
@@ -1375,6 +1375,7 @@ fn folder_is_listed_in_sorted_order_with_findings() {
             "structure.totals",
             "structure.by-type",
             "structure.largest",
+            UNRECOGNIZED_FORMAT_RULE,
             "content.hosts",
             "content.executable-disguised",
             "content.high-entropy"
@@ -1423,7 +1424,8 @@ fn zip_is_unpacked_into_children() {
     assert_eq!(report.artifacts[2].size, 30);
     assert_eq!(report.coverage.containers_unpacked, 1);
     assert_eq!(report.summary["content.hosts"]["hosts"][0]["host"], "inner.example.org");
-    assert!(report.limitations.is_empty());
+    assert_eq!(report.limitations, [Limitation::new(FORMAT_STRUCTURE_UNAVAILABLE, Some("pack.zip/data.bin"), None)]);
+    assert_eq!(report.coverage.content_lost, 0);
 }
 
 #[test]
@@ -1596,7 +1598,7 @@ fn byte_limit_stops_the_run_and_says_so() {
     let report = run(dir.path(), &limits(|l| l.max_total_bytes = 1));
     assert_eq!(report.artifacts.len(), 1, "the first file is read, then the limit applies");
     assert!(report.coverage.truncated);
-    assert_eq!(codes(&report), ["limit_reached"]);
+    assert_eq!(codes(&report), [FORMAT_STRUCTURE_UNAVAILABLE, "limit_reached"]);
 }
 
 #[test]
@@ -1701,7 +1703,8 @@ fn every_archive_format_unpacks_to_the_original_bytes() {
         // Digests of the two files as `sha256sum` reports them for the originals.
         assert_eq!(sha256(format!("{root}/a.txt")), "a013aeaf2dce832ec132dfbce6afcb4e1a6a6b72a50f76e4a6fe0885b2a7d4e7", "{file}");
         assert_eq!(sha256(format!("{root}/sub/b.bin")), "9a2ef41ddd562fadaa764d10516043d58caf9f5e0b14cd3ff5ac4ff30ab3be11", "{file}");
-        assert!(report.limitations.is_empty(), "{file}: {:?}", report.limitations);
+        assert_eq!(report.limitations, [Limitation::new(FORMAT_STRUCTURE_UNAVAILABLE, Some(&format!("{root}/sub/b.bin")), None)], "{file}");
+        assert_eq!(report.coverage.content_lost, 0, "{file}");
     }
 }
 
@@ -1740,8 +1743,8 @@ fn a_failing_unpacker_does_not_stop_the_run() {
     let report = analyze_with(&registry, dir.path(), &Options::default(), &mut NoProgress).expect("readable");
     std::panic::set_hook(hook);
 
-    assert_eq!(codes(&report), ["unpack_failed"]);
-    assert_eq!(report.limitations[0].detail.as_deref(), Some("the unpacker failed: decoder boom"));
+    assert_eq!(codes(&report), [FORMAT_STRUCTURE_UNAVAILABLE, "unpack_failed"]);
+    assert_eq!(report.limitations[1].detail.as_deref(), Some("the unpacker failed: decoder boom"));
     assert!(paths(&report).contains(&"b.txt/kept.txt"), "what was extracted before the failure is kept");
     assert_eq!(report.coverage.artifacts_total, 5);
 }
@@ -1775,7 +1778,7 @@ fn a_stalled_analyzer_is_given_up_on_and_the_run_finishes() {
     let report = analyze_with(&registry, dir.path(), &limits(|l| l.analyzer_seconds = 1), &mut NoProgress).expect("readable");
     assert!(started.elapsed() < std::time::Duration::from_secs(60), "the run must not wait for the stalled call");
 
-    assert_eq!(codes(&report), ["analyzer_timeout"]);
+    assert_eq!(codes(&report), ["analyzer_timeout", FORMAT_STRUCTURE_UNAVAILABLE]);
     assert_eq!(report.limitations[0].artifact.as_deref(), Some("b.txt"));
     assert_eq!(report.limitations[0].detail.as_deref(), Some("stalls: no result after 1 seconds"));
     assert_eq!(report.coverage.content_lost, 1);
@@ -1810,7 +1813,7 @@ fn unpacking_that_takes_too_long_is_cut_off() {
     let mut registry = Registry::standard();
     registry.unpackers.insert(0, Box::new(SlowUnpacker));
     let report = analyze_with(&registry, dir.path(), &limits(|l| l.unpack_seconds = 1), &mut NoProgress).expect("readable");
-    assert_eq!(codes(&report), ["unpack_timeout"]);
+    assert_eq!(codes(&report), [FORMAT_STRUCTURE_UNAVAILABLE, "unpack_timeout"]);
     assert!(paths(&report).contains(&"b.txt/first.txt") && !paths(&report).contains(&"b.txt/second.txt"));
     assert!(report.coverage.truncated);
 }

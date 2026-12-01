@@ -4,6 +4,7 @@ import { bytes as sizeText, fromHex, group, parseOffset, visible } from "../form
 import { hexView, type HexView, type Range } from "../hexview";
 import type { Opened } from "../types";
 import { aiPanel } from "./ai";
+import { discoveryPanel } from "./discovery";
 
 export interface ReportActions {
   home(): void;
@@ -14,6 +15,7 @@ export interface ReportView {
   element: HTMLElement;
   /** Tells the report page the language and colours to use. */
   sync(): void;
+  discoverAutomatically(): void;
   export(kind: string): void;
   /** Closes what is open on top of the report; false when nothing was. */
   dismiss(): boolean;
@@ -187,7 +189,12 @@ export function reportView(app: App, opened: Opened, actions: ReportActions): Re
   // The report page looks the finding up among its own; it is told nothing else.
   const showFinding = (id: string) => frame.contentWindow?.postMessage({ source: "analyze-anything-host", finding: id }, "*");
   const ai = aiPanel(app, entry, showFinding, (open) => aiButton.setAttribute("aria-pressed", String(open)));
-  aiButton.addEventListener("click", () => ai.toggle());
+  const formats = opened.unknown_formats ? discoveryPanel(app, opened, actions.reanalyze, () => ai.close()) : null;
+  const toggleAi = () => {
+    formats?.close();
+    ai.toggle();
+  };
+  aiButton.addEventListener("click", toggleAi);
 
   const counts = (["high", "medium", "low"] as const).filter((level) => entry[level] > 0).map((level) => el("span", { class: `sev ${level}` }, `${t(`sev_${level}`)} ${group(entry[level])}`));
   const toolbar = el(
@@ -196,11 +203,12 @@ export function reportView(app: App, opened: Opened, actions: ReportActions): Re
     el("button", { type: "button", class: "btn", onclick: actions.home }, `‹ ${t("home")}`),
     el("span", { class: "toolbar-name grow", title: entry.name }, visible(entry.name)),
     el("span", { class: "entry-counts" }, counts),
+    formats?.button,
     aiButton,
     el("div", { class: "menu-anchor" }, exportButton, menu),
   );
 
-  const element = el("main", { class: "report" }, toolbar, el("div", { class: "report-body" }, el("div", { class: "report-main" }, frame, drawer), ai.element));
+  const element = el("main", { class: "report" }, toolbar, el("div", { class: "report-body" }, el("div", { class: "report-main" }, frame, drawer), ai.element, formats?.element));
   // When the view leaves the page its listeners go with it.
   const observer = new MutationObserver(() => {
     if (element.isConnected) return;
@@ -214,9 +222,10 @@ export function reportView(app: App, opened: Opened, actions: ReportActions): Re
   return {
     element,
     sync,
+    discoverAutomatically: () => formats?.startAutomatic(),
     export: (kind) => void doExport(kind),
     showBytes,
-    toggleAi: () => ai.toggle(),
+    toggleAi,
     aiStep: (text) => ai.step(text),
     dismiss() {
       if (!menu.hidden) {
@@ -227,7 +236,7 @@ export function reportView(app: App, opened: Opened, actions: ReportActions): Re
         closeDrawer();
         return true;
       }
-      return ai.close();
+      return formats?.close() || ai.close();
     },
   };
 }

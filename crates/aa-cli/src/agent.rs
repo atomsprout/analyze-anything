@@ -129,7 +129,7 @@ impl State {
         } else {
             match pending.worker.receive(Duration::from_millis(10)) {
                 Ok(Response::Progress { .. }) | Err(WorkerError::Timeout) => return None,
-                Ok(Response::Report { report }) => Ok(*report),
+                Ok(Response::Report { report, .. }) => Ok(*report),
                 Ok(Response::Error { message, .. }) => Err(message),
                 Ok(Response::Bytes { .. }) => Err("unexpected evidence response during analysis".into()),
                 Err(error) => Err(error.to_string()),

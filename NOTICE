@@ -168,6 +168,12 @@ Test samples in crates/aa-windows/tests/data (not part of the program):
     The accompanying LICENSE-lnk-rs.txt preserves the licence notice.
     Only the sample is used; no parser code is copied.
 
+The CLI format-discovery test uses django-en-GB.mo from Django 5.2.1 under
+the BSD 3-Clause license (crates/aa-cli/tests/data/Django-LICENSE).
+Its unmodified source is django/conf/locale/en_GB/LC_MESSAGES/django.mo at
+https://github.com/django/django/tree/bc833e8883db4a333a6485d91637b78c85e2b13b.
+SHA-256: 8d221ee381d819fcd094fb5467cb562b6bc260cf46a822acf82c4b5119f87b5a.
+
 Every other test sample is built by scripts in this repository.
 
 The sdk-dotnet-bundle.exe fixture in crates/aa-unpack/tests/data is built from

@@ -86,7 +86,7 @@ fn source_root_settings_survive_the_app_worker_channel() {
     })
     .expect("start configured run");
     let (last, _) = outcome(&updates);
-    let Update::Done(report) = last else { panic!("expected a report, got {last:?}") };
+    let Update::Done { report, .. } = last else { panic!("expected a report, got {last:?}") };
     let options = Options { windows_source_roots: roots, ..Options::default() };
     let expected = aa_engine::analyze_with(&Registry::standard(), &input, &options, &mut NoProgress).expect("direct report");
     assert_eq!(*report, expected);
@@ -104,7 +104,7 @@ fn a_run_reports_like_the_engine_then_serves_bytes_until_dropped() {
     assert!(run.read("sample.zip", 0, 4).is_err(), "nothing can be read before the report");
 
     let (last, steps) = outcome(&updates);
-    let Update::Done(report) = last else { panic!("expected a report, got {last:?}") };
+    let Update::Done { report, .. } = last else { panic!("expected a report, got {last:?}") };
     assert!(steps >= 3, "listing, unpacking and finishing are always reported");
     assert_eq!(*report, direct(&path));
 
