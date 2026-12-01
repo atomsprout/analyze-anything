@@ -41,6 +41,8 @@ pub struct Spill {
 pub const LOCK_NAME: &str = ".lock";
 /// Start of every spill folder's name.
 pub const SPILL_PREFIX: &str = "analyze-anything-";
+/// Keep the total header snapshot budget at 2 MiB.
+const MAX_FORMAT_HEADERS: usize = 256;
 
 impl Spill {
     fn create(root: Option<&Path>) -> std::io::Result<Spill> {
@@ -105,6 +107,7 @@ pub struct Built {
     pub tree: BuiltTree,
     pub limitations: Vec<Limitation>,
     pub coverage: Coverage,
+    pub format_headers: BTreeMap<String, Vec<u8>>,
 }
 
 struct Builder<'a> {
@@ -125,6 +128,8 @@ struct Builder<'a> {
     unpacked_bytes: u64,
     /// Limit codes already recorded, so each is reported once.
     reported: BTreeSet<&'static str>,
+    retain_format_headers: bool,
+    format_headers: BTreeMap<String, Vec<u8>>,
 }
 
 #[derive(Default)]
@@ -147,7 +152,13 @@ pub enum Roots<'a> {
     Memory { name: &'a str, bytes: Arc<Vec<u8>> },
 }
 
-pub fn build(roots: Roots<'_>, options: &Options, unpackers: &[Box<dyn Unpacker>], sink: &mut dyn ProgressSink) -> Built {
+pub fn build(
+    roots: Roots<'_>,
+    options: &Options,
+    unpackers: &[Box<dyn Unpacker>],
+    retain_format_headers: bool,
+    sink: &mut dyn ProgressSink,
+) -> Built {
     let mut builder = Builder {
         options,
         unpackers,
@@ -164,6 +175,8 @@ pub fn build(roots: Roots<'_>, options: &Options, unpackers: &[Box<dyn Unpacker>
         in_memory: 0,
         unpacked_bytes: 0,
         reported: BTreeSet::new(),
+        retain_format_headers,
+        format_headers: BTreeMap::new(),
     };
     let input_name = match &roots {
         Roots::Memory { name, .. } | Roots::Disk { name, .. } => name.to_string(),
@@ -226,6 +239,7 @@ pub fn build(roots: Roots<'_>, options: &Options, unpackers: &[Box<dyn Unpacker>
         },
         limitations: builder.limitations,
         coverage: builder.coverage,
+        format_headers: builder.format_headers,
     }
 }
 
@@ -277,7 +291,8 @@ impl Builder<'_> {
                 return 0;
             }
         };
-        let scanned = scan::scan(&bytes);
+        let retain_header = self.retain_format_headers && self.format_headers.len() < MAX_FORMAT_HEADERS;
+        let scanned = scan::scan(&bytes, retain_header);
         artifact.size = bytes.len() as u64;
         artifact.digests = Some(scanned.digests);
         artifact.entropy = scanned.entropy;
@@ -329,6 +344,11 @@ impl Builder<'_> {
                 children = found;
                 break;
             }
+        }
+        if artifact.kind.is_none()
+            && let Some(header) = scanned.format_header
+        {
+            self.format_headers.insert(child.path.clone(), header);
         }
         drop(bytes);
         let size = artifact.size;

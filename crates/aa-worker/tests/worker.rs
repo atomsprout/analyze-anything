@@ -120,8 +120,13 @@ fn losing_the_parent_pipe_ends_a_permanently_blocked_worker() {
         .stderr(Stdio::inherit())
         .spawn()
         .expect("helper process");
-    let request =
-        Request::Analyze { path: input, scratch: scratch.clone(), limits: LimitOverrides::default(), windows_source_roots: Vec::new() };
+    let request = Request::Analyze {
+        path: input,
+        scratch: scratch.clone(),
+        limits: LimitOverrides::default(),
+        windows_source_roots: Vec::new(),
+        retain_format_headers: false,
+    };
     let mut stdin = child.stdin.take().expect("parent pipe");
     writeln!(stdin, "{}", serde_json::to_string(&request).expect("request JSON")).expect("send analysis");
     stdin.flush().expect("flush request");
@@ -167,7 +172,7 @@ fn a_worker_process_reports_what_the_engine_reports_and_serves_bytes() {
     worker.analyze(&path, LimitOverrides::default()).expect("send");
 
     let (done, steps) = until_done(&mut worker);
-    let Response::Report { report } = done else { panic!("expected a report, got {done:?}") };
+    let Response::Report { report, .. } = done else { panic!("expected a report, got {done:?}") };
     let direct = aa_engine::analyze_with(&Registry::standard(), &path, &Options::default(), &mut NoProgress).expect("readable");
     // The same bytes of report.json as the command line writes for this input.
     assert_eq!(
@@ -222,7 +227,7 @@ fn logical_windows_source_roots_survive_worker_transport_and_match_direct_analys
     let mut worker = Worker::start(worker_program(), &[], &dir.path().join("scratch")).expect("worker");
     worker.analyze_with_source_roots(&input, LimitOverrides::default(), roots.clone()).expect("send profile");
     let (response, _) = until_done(&mut worker);
-    let Response::Report { report } = response else { panic!("worker must return a report") };
+    let Response::Report { report, .. } = response else { panic!("worker must return a report") };
     let options = Options { windows_source_roots: roots, ..Options::default() };
     let direct = aa_engine::analyze_with(&Registry::standard(), &input, &options, &mut NoProgress).expect("direct report");
     assert_eq!(serde_json::to_vec(&*report).expect("worker JSON"), serde_json::to_vec(&direct).expect("direct JSON"));
@@ -239,7 +244,7 @@ fn a_cancelled_analysis_still_reports_and_says_it_was_cancelled() {
     worker.send(&Request::Cancel).expect("send");
     worker.analyze(&path, LimitOverrides::default()).expect("send");
     let (done, _) = until_done(&mut worker);
-    let Response::Report { report } = done else { panic!("expected a report, got {done:?}") };
+    let Response::Report { report, .. } = done else { panic!("expected a report, got {done:?}") };
     assert!(report.limitations.iter().any(|l| l.code == "cancelled"), "{:?}", report.limitations);
     assert!(report.coverage.truncated);
 }
@@ -369,7 +374,8 @@ fn messages_have_the_documented_shape_and_survive_a_round_trip() {
             path: "/in/a.zip".into(),
             scratch: "/tmp/s".into(),
             limits: LimitOverrides::default(),
-            windows_source_roots: Vec::new()
+            windows_source_roots: Vec::new(),
+            retain_format_headers: false
         }
     );
     let limited: Request =

@@ -1,24 +1,31 @@
 //! Measures an artifact's bytes: size, digests, entropy and detected type.
 
+use std::borrow::Cow;
+
 use aa_core::{Detected, Digests};
 use md5::Md5;
 use sha1::Sha1;
 use sha2::{Digest, Sha256};
 
 /// Leading bytes used for type detection.
-const HEAD_LENGTH: usize = 8192;
+pub const HEAD_LENGTH: usize = 8192;
+pub const UNKNOWN_MIME: &str = "application/octet-stream";
 
 pub struct Scanned {
     pub digests: Digests,
     /// `None` for an empty artifact.
     pub entropy: Option<f64>,
     pub detected: Detected,
+    pub format_header: Option<Vec<u8>>,
 }
 
-pub fn scan(bytes: &[u8]) -> Scanned {
+pub fn scan(bytes: &[u8], retain_header: bool) -> Scanned {
+    let (head, rest) = bytes.split_at(bytes.len().min(HEAD_LENGTH));
+    // Include the exact saved bytes in the artifact digest, even if the input is a live mapping.
+    let head = if retain_header { Cow::Owned(head.to_vec()) } else { Cow::Borrowed(head) };
     let (mut md5, mut sha1, mut sha256) = (Md5::new(), Sha1::new(), Sha256::new());
     let mut counts = [0u64; 256];
-    for chunk in bytes.chunks(1024 * 1024) {
+    for chunk in std::iter::once(head.as_ref()).chain(rest.chunks(1024 * 1024)) {
         md5.update(chunk);
         sha1.update(chunk);
         sha256.update(chunk);
@@ -26,10 +33,13 @@ pub fn scan(bytes: &[u8]) -> Scanned {
             counts[*byte as usize] += 1;
         }
     }
+    let detected = detect(&head);
+    let format_header = (retain_header && detected.mime == UNKNOWN_MIME).then(|| head.into_owned());
     Scanned {
         digests: Digests { md5: hex::encode(md5.finalize()), sha1: hex::encode(sha1.finalize()), sha256: hex::encode(sha256.finalize()) },
         entropy: entropy(&counts, bytes.len() as u64),
-        detected: detect(&bytes[..bytes.len().min(HEAD_LENGTH)]),
+        detected,
+        format_header,
     }
 }
 
@@ -53,7 +63,7 @@ fn detect(head: &[u8]) -> Detected {
     if let Some(kind) = inferred {
         return Detected { mime: kind.mime_type().to_string(), usual_extension: Some(kind.extension().to_string()) };
     }
-    let mime = if head.is_empty() { "application/x-empty" } else { "application/octet-stream" };
+    let mime = if head.is_empty() { "application/x-empty" } else { UNKNOWN_MIME };
     Detected { mime: mime.to_string(), usual_extension: None }
 }
 

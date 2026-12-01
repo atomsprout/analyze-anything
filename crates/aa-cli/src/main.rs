@@ -12,6 +12,7 @@ use aa_export::manifest::{self, Status};
 use clap::{Parser, Subcommand, ValueEnum};
 
 mod agent;
+mod formats;
 mod selftest;
 mod supervisor;
 
@@ -92,6 +93,13 @@ enum Command {
         /// Bind a logical INF path to its distribution root within the input (repeatable)
         #[arg(long, num_args = 2, value_names = ["INF", "ROOT"])]
         windows_source_root: Vec<String>,
+        /// Look up unknown binary formats with the configured Anthropic API. Sends filename extensions.
+        #[cfg(feature = "ai")]
+        #[arg(long, conflicts_with_all = ["no_ai", "format_profile"])]
+        discover_format: bool,
+        /// Check unknown binary headers offline using a saved format-profiles.json
+        #[arg(long, value_name = "FILE")]
+        format_profile: Option<PathBuf>,
         /// Also have the AI you set up explain the report (see `analyze-anything ai`)
         #[cfg(feature = "ai")]
         #[arg(long)]
@@ -704,7 +712,7 @@ mod ai {
         config::default_path().and_then(|path| config::read_file(&path).ok()).and_then(|file| file.auto).unwrap_or(false)
     }
 
-    fn settings(flags: &AiFlags) -> Result<aa_interpret::Settings, String> {
+    pub(super) fn settings(flags: &AiFlags) -> Result<aa_interpret::Settings, String> {
         let path = config_path(&flags.config)?;
         let file = config::read_file(&path)?;
         if file.api_key.is_some() && config::readable_by_others(&path) {
@@ -862,6 +870,7 @@ fn run(cli: Cli) -> Result<u8, String> {
     if cli.no_credit {
         aa_app::export::set_credit(false);
     }
+    let mut format_check = None;
     let (report, mut output, wants_ai) = match cli.command {
         Command::Analyze {
             path,
@@ -872,6 +881,9 @@ fn run(cli: Cli) -> Result<u8, String> {
             deep_tool,
             run_timeout,
             windows_source_root,
+            #[cfg(feature = "ai")]
+            discover_format,
+            format_profile,
             #[cfg(feature = "ai")]
             ai,
             #[cfg(feature = "ai")]
@@ -886,6 +898,9 @@ fn run(cli: Cli) -> Result<u8, String> {
             let options = Options { limits: limits(&limit_args), windows_source_roots: roots, ..Options::default() };
             // A run that was killed could not remove what it had unpacked; do it now.
             aa_engine::sweep_stale(None);
+            let capture_format_headers = format_profile.is_some();
+            #[cfg(feature = "ai")]
+            let capture_format_headers = capture_format_headers || discover_format;
             let report = if cli.analysis_worker {
                 let mut registry = Registry::standard();
                 for file in &rules {
@@ -904,7 +919,12 @@ fn run(cli: Cli) -> Result<u8, String> {
                 aa_worker::serve_process_with_registry(std::io::stdin().lock(), std::io::stdout(), registry);
                 return Ok(0);
             } else {
-                supervisor::analyze(&path, &options, run_timeout, &mut progress)?
+                let mode = format_profile.as_deref().map(formats::read_profiles).transpose()?.map(formats::Mode::Replay);
+                #[cfg(feature = "ai")]
+                let mode = if discover_format { Some(formats::Mode::Discover) } else { mode };
+                let (report, headers) = supervisor::analyze(&path, &options, run_timeout, capture_format_headers, &mut progress)?;
+                format_check = mode.map(|mode| (mode, headers));
+                report
             };
             #[cfg(feature = "ai")]
             let wants_ai = if ai {
@@ -1032,6 +1052,9 @@ fn run(cli: Cli) -> Result<u8, String> {
         output.format.push(FormatArg::Json);
     }
     write_outputs(&report, &output)?;
+    if let Some((mode, headers)) = format_check {
+        formats::write(&report, &headers, mode, &out_dir(&report, &output))?;
+    }
     #[cfg(feature = "ai")]
     if let Some(asked) = wants_ai {
         let dir = out_dir(&report, &output);

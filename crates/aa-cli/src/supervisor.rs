@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use aa_core::Report;
-use aa_engine::{Options, ProgressSink};
+use aa_engine::{FormatHeaders, Options, ProgressSink};
 use aa_worker::protocol::{LimitOverrides, Request, Response};
 use aa_worker::{Worker, WorkerError};
 
@@ -18,7 +18,13 @@ impl Drop for SignalLifetime {
     }
 }
 
-pub fn analyze(path: &Path, options: &Options, seconds: Option<u64>, progress: &mut dyn ProgressSink) -> Result<Report, String> {
+pub fn analyze(
+    path: &Path,
+    options: &Options,
+    seconds: Option<u64>,
+    retain_format_headers: bool,
+    progress: &mut dyn ProgressSink,
+) -> Result<(Report, FormatHeaders), String> {
     let limits = &options.limits;
     let cancelled = Arc::new(AtomicBool::new(false));
     let signal = cancelled.clone();
@@ -41,9 +47,10 @@ pub fn analyze(path: &Path, options: &Options, seconds: Option<u64>, progress: &
     aa_engine::validate_scratch_root(path, &scratch_root).map_err(|e| e.to_string())?;
     let mut worker = Worker::start_os(&executable, &arguments, &scratch_root).map_err(|e| e.to_string())?;
     worker
-        .analyze_with_source_roots(
-            path,
-            LimitOverrides {
+        .send(&Request::Analyze {
+            path: path.to_path_buf(),
+            scratch: worker.scratch().to_path_buf(),
+            limits: LimitOverrides {
                 max_files: Some(limits.max_files),
                 max_depth: Some(limits.max_depth),
                 max_unpacked_bytes: Some(limits.max_unpacked_bytes),
@@ -51,8 +58,9 @@ pub fn analyze(path: &Path, options: &Options, seconds: Option<u64>, progress: &
                 analyzer_seconds: Some(limits.analyzer_seconds),
                 unpack_seconds: Some(limits.unpack_seconds),
             },
-            options.windows_source_roots.clone(),
-        )
+            windows_source_roots: options.windows_source_roots.clone(),
+            retain_format_headers,
+        })
         .map_err(|e| e.to_string())?;
     let mut stopping: Option<(&str, Instant)> = None;
     loop {
@@ -70,9 +78,14 @@ pub fn analyze(path: &Path, options: &Options, seconds: Option<u64>, progress: &
         }
         match worker.receive(Duration::from_millis(40)) {
             Ok(Response::Progress { step }) => progress.event(step),
-            Ok(Response::Report { report }) => {
+            Ok(Response::Report { report, format_headers }) => {
                 worker.stop(Duration::from_millis(100));
-                return Ok(*report);
+                let headers = format_headers
+                    .into_iter()
+                    .map(|(path, data)| hex::decode(data).map(|bytes| (path, bytes)))
+                    .collect::<Result<FormatHeaders, _>>()
+                    .map_err(|error| format!("invalid format header from analysis worker: {error}"))?;
+                return Ok((*report, headers));
             }
             Ok(Response::Error { message, .. }) => return Err(message),
             Ok(Response::Bytes { .. }) => return Err("unexpected evidence response during analysis".into()),

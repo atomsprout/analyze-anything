@@ -92,7 +92,7 @@ fn serve_inner(input: impl BufRead, output: impl Write + Send + 'static, registr
             Request::Analyze { .. } if started => {
                 send(&out, &Response::Error { id: None, message: "this worker already has its analysis".into() });
             }
-            Request::Analyze { path, scratch, limits, windows_source_roots } => {
+            Request::Analyze { path, scratch, limits, windows_source_roots, retain_format_headers } => {
                 if shutdown_grace.is_some() {
                     match crate::scratch::hold(&scratch) {
                         Ok(marker) => _ownership = Some(marker),
@@ -111,11 +111,13 @@ fn serve_inner(input: impl BufRead, output: impl Write + Send + 'static, registr
                 running = Some(std::thread::spawn(move || {
                     let options = Options { limits: limits.apply(), cancel: Some(cancel), temp_root: Some(scratch), windows_source_roots };
                     let mut progress = Forward { out: out.clone(), last: None };
-                    match aa_engine::analyze_session(&registry, &path, &options, &mut progress) {
-                        Ok(done) => {
+                    match aa_engine::analyze_session_with_format_headers(&registry, &path, &options, retain_format_headers, &mut progress) {
+                        Ok(mut done) => {
                             let report = Box::new(done.report().clone());
+                            let format_headers =
+                                done.take_format_headers().into_iter().map(|(path, data)| (path, hex::encode(data))).collect();
                             *lock(&session) = Some(done);
-                            send(&out, &Response::Report { report });
+                            send(&out, &Response::Report { report, format_headers });
                         }
                         Err(error) => send(&out, &Response::Error { id: None, message: error.to_string() }),
                     }

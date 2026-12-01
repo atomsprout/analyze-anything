@@ -163,7 +163,7 @@ fn drive(mut worker: Worker, inbox: Receiver<Command>, mut on_update: impl FnMut
                 on_update(Update::Cancelled);
                 return wait_for_drop(inbox);
             }
-            Ok(Response::Report { report }) => {
+            Ok(Response::Report { report, .. }) => {
                 finished = true;
                 on_update(Update::Done(report));
             }

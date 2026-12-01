@@ -27,6 +27,11 @@ use sha2::{Digest, Sha256};
 /// Version of the report layout. Bump on any breaking change to the JSON shape.
 pub const SCHEMA_VERSION: u32 = 2;
 
+/// No built-in recognizer established the structure of this artifact.
+pub const UNRECOGNIZED_FORMAT_RULE: &str = "format.unrecognized";
+/// The filename suffix, when present, recorded as a clue for format research.
+pub const FILE_EXTENSION_FIELD: &str = "filename_extension";
+
 /// How sure a finding is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

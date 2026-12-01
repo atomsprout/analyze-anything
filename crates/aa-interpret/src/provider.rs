@@ -12,7 +12,7 @@ use crate::config::{Api, Provider};
 use crate::tools::Spec;
 
 /// Version of Anthropic's API this program speaks.
-const ANTHROPIC_VERSION: &str = "2026-10-21";
+pub(crate) const ANTHROPIC_VERSION: &str = "2026-10-21";
 /// Room for the model's reasoning and its answer in one reply.
 const ANTHROPIC_MAX_TOKENS: u32 = 16000;
 
@@ -223,19 +223,23 @@ impl Transport for Net {
     fn post(&self, request: &HttpRequest, timeout: Duration) -> Result<(u16, String), String> {
         // A status such as 401 is an answer with a body worth reading, not a transport failure.
         let config = ureq::Agent::config_builder().http_status_as_error(false).timeout_global(Some(timeout)).build();
-        let agent = ureq::Agent::new_with_config(config);
-        let mut call = agent.post(&request.url);
-        for (name, value) in &request.headers {
-            call = call.header(name, value);
-        }
-        let mut response = call.send(request.body.as_str()).map_err(|error| format!("cannot reach {}: {error}", request.url))?;
-        let status = response.status().as_u16();
-        let body = response
-            .body_mut()
-            .with_config()
-            .limit(16 * 1024 * 1024)
-            .read_to_string()
-            .map_err(|error| format!("cannot read the answer from {}: {error}", request.url))?;
-        Ok((status, body))
+        post(request, config, 16 * 1024 * 1024)
     }
+}
+
+pub(crate) fn post(request: &HttpRequest, config: ureq::config::Config, limit: u64) -> Result<(u16, String), String> {
+    let agent = ureq::Agent::new_with_config(config);
+    let mut call = agent.post(&request.url);
+    for (name, value) in &request.headers {
+        call = call.header(name, value);
+    }
+    let mut response = call.send(request.body.as_str()).map_err(|error| format!("cannot reach {}: {error}", request.url))?;
+    let status = response.status().as_u16();
+    let body = response
+        .body_mut()
+        .with_config()
+        .limit(limit)
+        .read_to_string()
+        .map_err(|error| format!("cannot read the answer from {}: {error}", request.url))?;
+    Ok((status, body))
 }
