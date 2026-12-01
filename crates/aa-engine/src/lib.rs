@@ -92,8 +92,8 @@ use std::time::Duration;
 
 use aa_core::plugin::{Analyzer, Output, Rule, Tree, Unpacker};
 use aa_core::{
-    Confidence, Evidence, FILE_EXTENSION_FIELD, Input, InputKind, Limitation, Report, RuleText, SCHEMA_VERSION, Section, Severity, Tool,
-    UNRECOGNIZED_FORMAT_RULE,
+    Confidence, Evidence, FILE_EXTENSION_FIELD, FORMAT_STRUCTURE_UNAVAILABLE, Input, InputKind, Limitation, Report, RuleText,
+    SCHEMA_VERSION, Section, Severity, Tool, UNRECOGNIZED_FORMAT_RULE,
 };
 
 /// Bounds that keep a hostile or huge input from exhausting the machine.
@@ -492,7 +492,7 @@ fn run_keeping(
                 finding = finding.evidence(Evidence::field(artifact, FILE_EXTENSION_FIELD, extension.to_ascii_lowercase()));
             }
             findings.push(finding.seal());
-            limitations.push(Limitation::new("format.structure-unavailable", Some(&artifact.path), None));
+            limitations.push(Limitation::new(FORMAT_STRUCTURE_UNAVAILABLE, Some(&artifact.path), None));
         }
     }
 
@@ -638,7 +638,7 @@ const ENGINE_RULES: &[Rule] = &[
         text_en: "The built-in recognizers could not identify this binary format. A filename extension can be a clue for researching it.",
     },
     Rule {
-        id: "format.structure-unavailable",
+        id: FORMAT_STRUCTURE_UNAVAILABLE,
         title_zh: "无法解析格式结构",
         title_en: "Format structure unavailable",
         text_zh: "此文件仍可进行通用内容检查，但基础报告未能解析其格式结构。",

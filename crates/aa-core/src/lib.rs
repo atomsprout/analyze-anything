@@ -29,6 +29,8 @@ pub const SCHEMA_VERSION: u32 = 2;
 
 /// No built-in recognizer established the structure of this artifact.
 pub const UNRECOGNIZED_FORMAT_RULE: &str = "format.unrecognized";
+/// The base report could not parse the structure, although it captured the artifact's bytes.
+pub const FORMAT_STRUCTURE_UNAVAILABLE: &str = "format.structure-unavailable";
 /// The filename suffix, when present, recorded as a clue for format research.
 pub const FILE_EXTENSION_FIELD: &str = "filename_extension";
 /// Largest captured prefix available to a local format profile.

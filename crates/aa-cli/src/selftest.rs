@@ -2,7 +2,7 @@
 //! recorded when the samples were made. It shows that this build, on this machine, unpacks,
 //! hashes, analyzes and renders as intended, without needing any file from the user.
 
-use aa_core::Report;
+use aa_core::{FORMAT_STRUCTURE_UNAVAILABLE, Limitation, Report};
 use aa_engine::{NoProgress, Options, Registry, analyze_bytes};
 use aa_report::{Format, Lang};
 
@@ -44,7 +44,13 @@ pub fn run() -> Result<u8, String> {
             &format!("{name}: binary file unpacks to the recorded bytes"),
             sha256(&report, &format!("{root}/sub/b.bin")).as_deref() == Some(BINARY_SHA256),
         );
-        check(&mut failures, &format!("{name}: nothing was lost"), report.limitations.is_empty() && report.coverage.content_lost == 0);
+        check(
+            &mut failures,
+            &format!("{name}: captured bytes are complete and the unknown binary has a format limitation"),
+            report.coverage.content_lost == 0
+                && !report.coverage.truncated
+                && report.limitations == [Limitation::new(FORMAT_STRUCTURE_UNAVAILABLE, Some(&format!("{root}/sub/b.bin")), None)],
+        );
         let again = analyze_bytes(&registry, name, bytes.to_vec(), &Options::default(), &mut NoProgress);
         check(
             &mut failures,
