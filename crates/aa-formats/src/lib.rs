@@ -224,7 +224,7 @@ impl Recipe {
         }
         let signature = self.signature_bytes().ok_or("signature must contain 2–32 hex-encoded bytes")?;
         let signature_end = end(self.signature.offset, signature.len()).ok_or("signature is outside the header")?;
-        let mut ranges = vec![self.signature.offset..signature_end];
+        let mut ranges = vec![(self.signature.offset, signature_end)];
         let mut names = std::collections::BTreeSet::new();
         let mut constrained = false;
         for field in &self.fields {
@@ -232,14 +232,14 @@ impl Recipe {
                 return Err("invalid or duplicate field name");
             }
             let end = end(field.offset, field.encoding.width()).ok_or("field is outside the header")?;
-            if ranges.iter().any(|range| field.offset < range.end && range.start < end) {
+            if ranges.iter().any(|&(start, stop)| field.offset < stop && start < end) {
                 return Err("overlapping header positions");
             }
             if !field.constraint.valid(field.encoding) {
                 return Err("invalid field constraint");
             }
             constrained |= field.constraint != Constraint::Any;
-            ranges.push(field.offset..end);
+            ranges.push((field.offset, end));
         }
         if !constrained {
             return Err("at least one independent structural constraint is required");
