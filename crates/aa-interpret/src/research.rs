@@ -10,7 +10,7 @@ use aa_formats::{Profile, Recipe, Source};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::config::{Api, Backend, Engine, Provider, Settings};
+use crate::config::{Api, Backend, DEEPSEEK_ORIGIN, Engine, Provider, Settings, is_deepseek_url};
 use crate::provider::{self, ANTHROPIC_VERSION, HttpRequest, Transport};
 
 pub const JSON_NAME: &str = "format-research.json";
@@ -19,7 +19,6 @@ const MAX_CANDIDATES: usize = 3;
 const TOTAL_TIMEOUT: Duration = Duration::from_secs(45);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_RESPONSE_BYTES: usize = 512 * 1024;
-const DEEPSEEK_HOST: &str = "https://api.deepseek.com";
 const DEEPSEEK_MODEL: &str = "deepseek-flash";
 const MAX_DEEPSEEK_SOURCES: usize = 4;
 
@@ -148,9 +147,7 @@ fn search_api(settings: Option<&Settings>) -> Result<SearchApi<'_>, Status> {
     }
     let provider = match api.provider {
         Provider::Anthropic => SearchProvider::Anthropic,
-        Provider::OpenaiCompatible if matches!(api.base_url.as_str(), DEEPSEEK_HOST | "https://api.deepseek.com/v1") => {
-            SearchProvider::DeepSeek
-        }
+        Provider::OpenaiCompatible if is_deepseek_url(&api.base_url) => SearchProvider::DeepSeek,
         Provider::OpenaiCompatible => return Err(Status::UnsupportedProvider),
     };
     if api.key.is_none() {
@@ -235,7 +232,7 @@ impl SearchApi<'_> {
 
     fn deepseek_request(&self, path: &str, body: Value) -> HttpRequest {
         HttpRequest {
-            url: format!("{DEEPSEEK_HOST}{path}"),
+            url: format!("{DEEPSEEK_ORIGIN}{path}"),
             headers: vec![
                 ("content-type".into(), "application/json".into()),
                 ("authorization".into(), format!("Bearer {}", self.api.key.as_deref().unwrap_or_default())),

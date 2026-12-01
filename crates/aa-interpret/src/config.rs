@@ -154,6 +154,11 @@ pub const DEFAULT_ANTHROPIC_MODEL: &str = "claude-opus-5-5";
 pub const DEFAULT_OLLAMA_URL: &str = "http://localhost:11434/v1";
 pub const DEFAULT_MAX_TURNS: u32 = 12;
 const DEFAULT_TIMEOUT_SECONDS: u64 = 600;
+pub(crate) const DEEPSEEK_ORIGIN: &str = "https://api.deepseek.com";
+
+pub(crate) fn is_deepseek_url(url: &str) -> bool {
+    matches!(url.trim_end_matches('/'), DEEPSEEK_ORIGIN | "https://api.deepseek.com/v1")
+}
 
 /// Where the configuration file is: `AA_CONFIG`, else `.analyze-anything/config.toml` in the
 /// user's home folder.
@@ -274,6 +279,7 @@ pub fn resolve(file: Overrides, flags: Overrides, env: &dyn Fn(&str) -> Option<S
             let provider = provider.ok_or("the `api` engine needs `provider`: \"anthropic\" or \"openai-compatible\"")?;
             let base_url = flags.base_url.or(file.base_url);
             let key_env = flags.api_key_env.or(file.api_key_env);
+            let deepseek = provider == Provider::OpenaiCompatible && base_url.as_deref().is_some_and(is_deepseek_url);
             let (model, default_url, default_env) = match provider {
                 Provider::Anthropic => {
                     (model.unwrap_or_else(|| DEFAULT_ANTHROPIC_MODEL.to_string()), "https://api.anthropic.com", "ANTHROPIC_API_KEY")
@@ -281,14 +287,14 @@ pub fn resolve(file: Overrides, flags: Overrides, env: &dyn Fn(&str) -> Option<S
                 Provider::OpenaiCompatible => (
                     model.ok_or_else(|| "an OpenAI-compatible service has no default model: set `model` (or pass --model)".to_string())?,
                     "https://api.openai.com/v1",
-                    "OPENAI_API_KEY",
+                    if deepseek { "DEEPSEEK_API_KEY" } else { "OPENAI_API_KEY" },
                 ),
             };
             let present = |value: Option<String>| value.filter(|value| !value.trim().is_empty());
             let variable = key_env.as_deref().unwrap_or(default_env);
             let key = present(env(variable)).or(present(flags.api_key.or(file.api_key)));
             // A server the user points at, on this machine for instance, may want no key at all.
-            let key_required = provider == Provider::Anthropic || base_url.is_none() || key_env.is_some();
+            let key_required = provider == Provider::Anthropic || deepseek || base_url.is_none() || key_env.is_some();
             if key.is_none() && key_required {
                 return Err(format!("no API key: write `api_key` in the configuration file, or set the environment variable {variable}"));
             }
@@ -365,6 +371,22 @@ mod tests {
     fn a_missing_key_is_said_before_anything_is_sent() {
         let file = parse("[ai]\nprovider = \"openai\"\nmodel = \"m\"\n").expect("parses");
         assert!(resolve(file, Overrides::default(), &no_env).expect_err("no key").contains("OPENAI_API_KEY"));
+    }
+
+    #[test]
+    fn deepseek_uses_its_own_default_key_variable() {
+        let file =
+            parse("[ai]\nprovider = \"openai-compatible\"\nbase_url = \"https://api.deepseek.com/v1/\"\nmodel = \"deepseek-flash\"\n")
+                .expect("parses");
+        let openai_only = |name: &str| (name == "OPENAI_API_KEY").then(|| "openai-token".to_owned());
+        let missing = resolve(file.clone(), Overrides::default(), &openai_only).expect_err("DeepSeek has no credentials");
+        assert!(missing.contains("DEEPSEEK_API_KEY"));
+        let file = Overrides { api_key: Some("deepseek-from-file".to_owned()), ..file };
+        let configured = resolve(file.clone(), Overrides::default(), &openai_only).expect("DeepSeek has its own file key");
+        assert_eq!(api(&configured).key.as_deref(), Some("deepseek-from-file"));
+        let both = |name: &str| (name == "DEEPSEEK_API_KEY").then(|| "deepseek-from-env".to_owned()).or_else(|| openai_only(name));
+        let configured = resolve(file, Overrides::default(), &both).expect("DeepSeek has its own environment key");
+        assert_eq!(api(&configured).key.as_deref(), Some("deepseek-from-env"));
     }
 
     #[test]
