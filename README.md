@@ -173,7 +173,7 @@ You choose who does it: a model service you have an API key for (Claude, or anyt
 ## Optional unknown-format discovery
 
 ```sh
-analyze-anything ai api --provider anthropic --api-key-stdin
+analyze-anything ai api --provider openai-compatible --base-url https://api.deepseek.com/v1 --model deepseek-flash --api-key-stdin
 analyze-anything sample.mo --discover-format
 ```
 

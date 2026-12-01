@@ -12,10 +12,11 @@ analyze-anything interpret out/       # or interpret a report that already exist
 
 The interpretation is written next to the report as `ai.md` (to read) and `ai.json` (the same as data).
 
-The CLI also offers [unknown-format discovery](USAGE.md#unknown-format-discovery) with the
-Anthropic API engine. It sends only eligible filename extensions from a finished report
+The CLI also offers [unknown-format discovery](USAGE.md#unknown-format-discovery) with
+DeepSeek or the Anthropic API engine. It sends only eligible filename extensions from a finished report
 and uses sourced search results to propose bounded local header checks. It has its own
-opt-in flag, request budget and output files.
+opt-in flag, request budget and output files. DeepSeek discovery uses the official
+API with the `deepseek-flash` model. The configured chat model still applies to ordinary interpretation.
 
 ## Who does it
 

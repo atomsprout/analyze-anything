@@ -93,7 +93,7 @@ enum Command {
         /// Bind a logical INF path to its distribution root within the input (repeatable)
         #[arg(long, num_args = 2, value_names = ["INF", "ROOT"])]
         windows_source_root: Vec<String>,
-        /// Look up unknown binary formats with the configured Anthropic API. Sends filename extensions.
+        /// Look up unknown binary formats with a configured DeepSeek or Anthropic API. Sends filename extensions.
         #[cfg(feature = "ai")]
         #[arg(long, conflicts_with_all = ["no_ai", "format_profile"])]
         discover_format: bool,

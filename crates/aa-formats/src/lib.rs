@@ -33,6 +33,20 @@ pub struct Source {
     pub title: String,
 }
 
+impl Source {
+    pub fn valid(&self) -> bool {
+        // A source is displayed as attribution. It never becomes a local fetch request.
+        let url = self.url.strip_prefix("https://").unwrap_or_default();
+        let host = url.split(['/', '?', '#']).next().unwrap_or_default();
+        self.url.len() <= 2048
+            && url.is_ascii()
+            && !url.bytes().any(|byte| byte.is_ascii_control() || byte.is_ascii_whitespace() || matches!(byte, b'\\' | b'"' | b'<' | b'>'))
+            && host.contains('.')
+            && host.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-'))
+            && label(&self.title, 256)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Profile {
@@ -46,17 +60,7 @@ impl Profile {
         if !valid_extension(&self.extension) {
             return Err("invalid extension");
         }
-        // A source is displayed as attribution. It never becomes a local fetch request.
-        let url = self.source.url.strip_prefix("https://").unwrap_or_default();
-        let host = url.split(['/', '?', '#']).next().unwrap_or_default();
-        if self.source.url.len() > 2048
-            || url.is_empty()
-            || !url.is_ascii()
-            || url.bytes().any(|byte| byte.is_ascii_control() || byte.is_ascii_whitespace() || matches!(byte, b'\\' | b'"' | b'<' | b'>'))
-            || !host.contains('.')
-            || !host.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-'))
-            || !label(&self.source.title, 256)
-        {
+        if !self.source.valid() {
             return Err("invalid source");
         }
         self.recipe.validate()
@@ -195,6 +199,7 @@ fn read(header: &[u8], offset: usize, length: usize) -> Option<&[u8]> {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Observation {
+    /// The field label from the candidate profile. Evidence verifies the read at that position.
     pub field: String,
     pub confidence: aa_core::Confidence,
     pub evidence: Evidence,

@@ -129,7 +129,7 @@ Analyzing a kept report again retains its validated mappings. See
 ## Unknown-format discovery
 
 ```sh
-analyze-anything ai api --provider anthropic --api-key-stdin
+analyze-anything ai api --provider openai-compatible --base-url https://api.deepseek.com/v1 --model deepseek-flash --api-key-stdin
 analyze-anything catalog.mo --discover-format -o explored
 analyze-anything other-catalog.mo --format-profile explored/format-profiles.json --no-ai -o replayed
 ```
@@ -137,8 +137,8 @@ analyze-anything other-catalog.mo --format-profile explored/format-profiles.json
 When explicitly enabled in the CLI, this searches for public specifications of nonempty binary
 files with no built-in identification. The API request contains only the normalized filename
 extension from a finding in the finished report. An extension can reveal a proprietary format
-name. Filenames, paths, file contents and digests stay local. Anthropic API web search must
-be enabled for the account. The search is independent of `--ai` and the AI automatic setting.
+name. Filenames, paths, file contents and digests stay local.
+The example uses DeepSeek. Anthropic is also supported when web search is enabled for the account. The search is independent of `--ai` and the AI automatic setting.
 `--no-ai` can be used with replay and conflicts with live discovery.
 
 - `format-research.json` records search status, candidate profiles and cited source URLs.
@@ -151,8 +151,9 @@ be enabled for the account. The search is independent of `--ai` and the AI autom
   on those builds).
 
 The normal report and its exit status retain the offline result. The search considers up to
-eight distinct extensions, with up to two searches per extension and 45 seconds overall. The
-local checker works on up to 256 captured 8 KiB headers, including unpacked entries. See
+eight distinct extensions and runs for up to 45 seconds. DeepSeek makes one search request
+and one model request per extension. Anthropic makes one model request with at most two tool calls.
+The local checker works on up to 256 captured 8 KiB headers, including unpacked entries. See
 [limits and verification](LIMITATIONS.md#unknown-format-discovery).
 
 ## Other commands

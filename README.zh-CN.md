@@ -174,7 +174,7 @@ analyze-anything App.ipa --ai       # 分析，然后在报告旁边写出 ai.md
 ## 可选的未知格式探索
 
 ```sh
-analyze-anything ai api --provider anthropic --api-key-stdin
+analyze-anything ai api --provider openai-compatible --base-url https://api.deepseek.com/v1 --model deepseek-flash --api-key-stdin
 analyze-anything sample.mo --discover-format
 ```
 
